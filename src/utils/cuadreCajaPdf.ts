@@ -3,6 +3,7 @@ import autoTable, { type CellDef, type RowInput } from 'jspdf-autotable'
 import type { CuadreCaja, CuadreCajaDoc } from '@/api/cuadreCaja'
 import { calcularCuadre, type ColumnaMonto, type MontosCuadre } from '@/components/reciboCaja/cuadreCajaCalculos'
 import { formatters } from '@/utils/formatters'
+import { cuadroConRotulo, dibujarEncabezadoSye, GRIS_ENCABEZADO } from '@/utils/pdfFormato'
 
 // Réplica del "Anexo de movimiento de cuadre de caja y operaciones de ventas" de SIESA escritorio.
 
@@ -12,7 +13,7 @@ const COLOR_SUBTOTAL: Color = [229, 231, 235]
 const COLOR_TOTAL: Color = [219, 234, 254]
 const TOTAL_PAGINAS = '{total_pages_count_string}'
 const MARGEN = 30
-const INICIO_TABLA = 112
+const INICIO_TABLA = 140
 
 const TITULO_COLUMNA: Record<ColumnaMonto, string> = {
   efectivo: 'Efectivo',
@@ -49,25 +50,16 @@ export function descargarAnexoCuadrePdf(datos: CuadreCaja, meta: { responsable: 
   const generado = `${formatters.dateOnly(ahora.toLocaleDateString('sv-SE'))} ${ahora.toTimeString().slice(0, 5)}`
 
   const encabezado = () => {
-    pdf.setDrawColor(90)
-    pdf.setLineWidth(0.8)
-    pdf.rect(MARGEN, 25, ancho - MARGEN * 2, 75)
-    pdf.setTextColor(0)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(13)
-    pdf.text('CI DISTRIBUCIONES SYE S.A.S.', MARGEN + 10, 43)
-    pdf.setFontSize(10)
-    pdf.text('ANEXO DE MOVIMIENTO DE CUADRE DE CAJA Y OPERACIONES DE VENTAS', MARGEN + 10, 58)
-    pdf.setFont('helvetica', 'normal')
+    const y0 = dibujarEncabezadoSye(pdf, MARGEN, 'ANEXO DE CUADRE DE CAJA', periodo)
+    cuadroConRotulo(pdf, MARGEN, y0 + 8, ancho - MARGEN * 2, 30, 'Cuadre')
     pdf.setFontSize(8)
-    pdf.text(`Fecha: ${periodo}`, MARGEN + 10, 73)
-    pdf.text(`Generado: ${generado}`, ancho - MARGEN - 10, 73, { align: 'right' })
-    pdf.setFont('helvetica', 'bold')
-    pdf.text('Centro:', MARGEN + 10, 89)
-    pdf.text('Responsable:', ancho / 2 + 40, 89)
+    pdf.setFont('helvetica', 'bold').text('Centro:', MARGEN + 10, y0 + 26)
+    pdf.text('Responsable:', ancho / 2 - 60, y0 + 26)
+    pdf.text('Generado:', ancho - MARGEN - 170, y0 + 26)
     pdf.setFont('helvetica', 'normal')
-    pdf.text(datos.centros.join(' y ') || '—', MARGEN + 45, 89)
-    pdf.text(`${meta.cedula}  ${meta.responsable.toUpperCase()}`, ancho / 2 + 100, 89)
+    pdf.text(datos.centros.join(' y ') || '—', MARGEN + 45, y0 + 26)
+    pdf.text(`${meta.cedula}  ${meta.responsable.toUpperCase()}`, ancho / 2 - 5, y0 + 26, { maxWidth: 190 })
+    pdf.text(generado, ancho - MARGEN - 120, y0 + 26)
     pdf.setFontSize(7)
     pdf.text(`Página ${pdf.getCurrentPageInfo().pageNumber} de ${TOTAL_PAGINAS}`, ancho - MARGEN, alto - 18, { align: 'right' })
   }
@@ -120,8 +112,8 @@ export function descargarAnexoCuadrePdf(datos: CuadreCaja, meta: { responsable: 
     body: cuerpo,
     startY: INICIO_TABLA,
     margin: { left: MARGEN, right: MARGEN, top: INICIO_TABLA, bottom: 35 },
-    styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'ellipsize', lineColor: [229, 231, 235], lineWidth: 0.3 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold', halign: 'center' },
+    styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'ellipsize', lineColor: [120, 120, 120], lineWidth: 0.3 },
+    headStyles: { fillColor: GRIS_ENCABEZADO, textColor: 0, fontStyle: 'bold', halign: 'center' },
     columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 30 }, 2: { cellWidth: 42 }, 3: { cellWidth: 52 }, 4: { cellWidth: 190 } },
     didDrawPage: encabezado,
   })
@@ -155,8 +147,8 @@ export function descargarAnexoCuadrePdf(datos: CuadreCaja, meta: { responsable: 
     body: resumen,
     startY: inicioResumen,
     margin: { left: MARGEN, right: MARGEN, top: INICIO_TABLA, bottom: 35 },
-    styles: { font: 'helvetica', fontSize: 8, cellPadding: 3.5, lineColor: [229, 231, 235], lineWidth: 0.3 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold', halign: 'right' },
+    styles: { font: 'helvetica', fontSize: 8, cellPadding: 3.5, lineColor: [120, 120, 120], lineWidth: 0.3 },
+    headStyles: { fillColor: GRIS_ENCABEZADO, textColor: 0, fontStyle: 'bold', halign: 'right' },
     columnStyles: { 0: { halign: 'left', cellWidth: 200 } },
     didParseCell: (hook) => {
       if (hook.section === 'head' && hook.column.index === 0) hook.cell.styles.halign = 'left'
