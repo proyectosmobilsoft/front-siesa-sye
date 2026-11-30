@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useIntervaloVisible } from '@/hooks/usePaginaVisible'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { apiClient } from '@/api/client'
 import { Encabezado } from '@/components/tablero/comun'
@@ -38,12 +39,14 @@ export function MiDiaPage() {
   const sesion = useAuthStore((s) => s.sesion)
   const centro = useAuthStore((s) => s.centroOperacionActivo)
 
+  // Se refresca solo mientras se mira la página (oculta o en segundo plano se pausa).
+  const intervaloMiDia = useIntervaloVisible(60_000, ['dashboard-mi-dia'])
   const consulta = useQuery({
     queryKey: ['dashboard-mi-dia', sesion?.id, centro],
     queryFn: async () =>
       (await apiClient.get<{ success: boolean; data: MiDiaData }>('/dashboard/mi-dia')).data.data,
     enabled: !!sesion?.id,
-    refetchInterval: 60_000,
+    refetchInterval: intervaloMiDia,
     staleTime: 20_000,
   })
 

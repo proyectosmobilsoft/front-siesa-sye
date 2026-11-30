@@ -94,9 +94,9 @@ export const InterfazContableVehiculosPage = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="flex h-full min-h-0 flex-col gap-4 p-6"
+            className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-6 pt-0 sm:pt-0"
         >
-            <div className="flex shrink-0 flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex w-full items-center gap-3 sm:w-auto">
                     <div className="relative flex-1 sm:w-72">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

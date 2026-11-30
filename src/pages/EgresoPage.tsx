@@ -36,6 +36,7 @@ import { Select } from '@/components/ui/select'
 import { FechaInput } from '@/components/ui/fecha-input'
 import { Modal } from '@/components/ui/modal'
 import { cn } from '@/lib/utils'
+import { Pestanas } from '@/components/ui/pestanas'
 import { Skeleton } from '@/lib/skeleton'
 import { useAnticiposOperativos } from '@/hooks/useAnticiposOperativos'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
@@ -51,6 +52,8 @@ import { DesembolsoModal } from '@/components/egreso/DesembolsoModal'
 import { aviso } from '@/store/avisosStore'
 import { DispersionTab } from '@/components/egreso/DispersionTab'
 import { LegalizacionesTab } from '@/components/egreso/LegalizacionesTab'
+import { TrazabilidadEgreso } from '@/components/egreso/TrazabilidadEgreso'
+import { DetalleEgresoModal } from '@/components/egreso/DetalleEgresoModal'
 
 // ─── Utilidades de UI ────────────────────────────────────────────────────────
 
@@ -69,6 +72,47 @@ const getPrioridadBadge = (prioridad: string) => {
 }
 
 const normalizarEstado = (estado: string) => estado?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() ?? ''
+
+const inicialesNombre = (nombre?: string | null) => {
+    if (!nombre) return '?'
+    return nombre
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase() ?? '')
+        .join('')
+}
+
+const capitalizarNombre = (texto?: string | null) => {
+    if (!texto) return '—'
+    return texto
+        .trim()
+        .split(/\s+/)
+        .map((p) => (p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : ''))
+        .join(' ')
+}
+
+const getEstadoDot = (estado: string) => {
+    switch (normalizarEstado(estado)) {
+        case 'AUTORIZADA':
+        case 'PENDIENTE':
+            return 'bg-blue-500'
+        case 'ESPERA EFECTIVO':
+            return 'bg-amber-500'
+        case 'DESEMBOLSADO':
+            return 'bg-teal-500'
+        case 'APROBADO':
+        case 'COMPLETADO':
+            return 'bg-emerald-500'
+        case 'RECHAZADA':
+        case 'RECHAZADO':
+        case 'CANCELADO':
+        case 'ANULADO':
+            return 'bg-destructive'
+        default:
+            return 'bg-muted-foreground'
+    }
+}
 
 const filtrosEstado = [
     { estado: 'TODOS', etiqueta: 'Todos' },
@@ -326,22 +370,20 @@ const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
                         </div>
                         <div className="flex flex-col">
                             <span className="font-medium text-sm leading-tight">
-                                {getNombreDistribucion(item)}
+                                {capitalizarNombre(getNombreDistribucion(item))}
                             </span>
                             {soportesConductor.length > 0 && (
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-[11px] text-muted-foreground">
                                     {soportesConductor.length} soporte{soportesConductor.length > 1 ? 's' : ''} registrado{soportesConductor.length > 1 ? 's' : ''}
                                 </span>
                             )}
                         </div>
                     </div>
                 </td>
-                <td className="py-2.5 px-4 font-mono font-semibold">
-                    {item.centro_operacion_codigo || <span className="font-sans text-xs italic text-muted-foreground">Sin asignar</span>}
-                </td>
                 <td className="py-2.5 px-4">
                     {item.estado ? (
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${getEstadoBadge(item.estado)}`}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${getEstadoBadge(item.estado)}`}>
+                            <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(item.estado))} />
                             {item.estado}
                         </span>
                     ) : (
@@ -349,12 +391,12 @@ const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
                     )}
                 </td>
                 <td className="py-2.5 px-4 text-right">
-                    <span className="font-semibold text-sm text-primary">
+                    <span className="font-mono font-semibold tabular-nums text-sm text-foreground">
                         {formatters.currency(getValorDistribucion(item))}
                     </span>
                 </td>
                 <td className="py-2.5 px-4 text-right">
-                    <span className="font-semibold text-sm text-green-600 dark:text-green-400">
+                    <span className="font-mono font-semibold tabular-nums text-sm text-emerald-600 dark:text-emerald-400">
                         {formatters.currency(soportesConductor[0]?.total_justificado ?? 0)}
                     </span>
                 </td>
@@ -364,7 +406,7 @@ const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
                             ? soportesConductor[0].saldo_pendiente
                             : getValorDistribucion(item)
                         return (
-                            <span className={`font-semibold text-sm ${disponible > 0 ? 'text-destructive' : 'text-green-600 dark:text-green-400'}`}>
+                            <span className={`font-mono font-semibold tabular-nums text-sm ${disponible > 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'}`}>
                                 {formatters.currency(disponible)}
                             </span>
                         )
@@ -373,7 +415,7 @@ const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
             </motion.tr>
             <AnimatePresence>
                 {expanded && (
-                    <SoportesSubAccordion soportes={soportesConductor} colSpan={6} />
+                    <SoportesSubAccordion soportes={soportesConductor} colSpan={5} />
                 )}
             </AnimatePresence>
         </>
@@ -416,33 +458,26 @@ const DistribucionAccordion = ({ anticipo, totalColumnas }: DistribucionAccordio
                 >
                     <div className="px-6 py-4 bg-muted/30 border-t border-primary/10">
                         {/* Header del acordeón */}
-                        <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                             <div className="flex items-center gap-2">
-                                <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center">
-                                    <Users className="h-3 w-3 text-primary" />
+                                <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center">
+                                    <Users className="h-3.5 w-3.5 text-primary" />
                                 </div>
-                                <span className="text-xs font-semibold text-primary uppercase tracking-wide">
+                                <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
                                     Distribución de recursos
                                 </span>
                             </div>
-                            <div className="flex items-center gap-3">
-                                <div className="flex items-center gap-1.5 rounded-md bg-card border px-3 py-1.5">
-                                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Valor solicitado</span>
-                                    <span className="text-xs font-bold text-foreground">{formatters.currency(anticipo.valor_solicitado)}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5 rounded-md bg-primary/10 border border-primary/20 px-3 py-1.5">
-                                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Valor aprobado</span>
-                                    <span className="text-xs font-bold text-primary">{formatters.currency(anticipo.valor_distribuido)}</span>
-                                </div>
-                            </div>
+                            {anticipo.desembolso_docto && (
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 font-mono text-xs font-semibold text-foreground">
+                                    {anticipo.desembolso_docto}
+                                    {anticipo.desembolso_caja && (
+                                        <span className="font-sans font-normal text-muted-foreground">
+                                            · Caja {anticipo.desembolso_caja}
+                                        </span>
+                                    )}
+                                </span>
+                            )}
                         </div>
-
-                        {anticipo.desembolso_docto && (
-                            <p className="mb-3 text-sm font-medium">
-                                PCE: {anticipo.desembolso_docto}
-                                {anticipo.desembolso_caja && ` · Caja ${anticipo.desembolso_caja}`}
-                            </p>
-                        )}
 
                         {isLoading ? (
                             <Cargando compacto texto="Cargando distribución" />
@@ -460,22 +495,19 @@ const DistribucionAccordion = ({ anticipo, totalColumnas }: DistribucionAccordio
                                 <table className="w-full text-sm">
                                     <thead>
                                         <tr className="border-b bg-muted/40">
-                                            <th className="h-9 px-4 text-left font-medium text-muted-foreground text-xs uppercase tracking-wide">
+                                            <th className="h-9 px-4 text-left font-semibold text-muted-foreground text-[11px] uppercase tracking-wider">
                                                 Conductor
                                             </th>
-                                            <th className="h-9 px-4 text-left font-medium text-muted-foreground text-xs uppercase tracking-wide">
-                                                C.O.
-                                            </th>
-                                            <th className="h-9 px-4 text-left font-medium text-muted-foreground text-xs uppercase tracking-wide">
+                                            <th className="h-9 px-4 text-left font-semibold text-muted-foreground text-[11px] uppercase tracking-wider">
                                                 Estado
                                             </th>
-                                            <th className="h-9 px-4 text-right font-medium text-muted-foreground text-xs uppercase tracking-wide">
+                                            <th className="h-9 px-4 text-right font-semibold text-muted-foreground text-[11px] uppercase tracking-wider">
                                                 Valor asignado
                                             </th>
-                                            <th className="h-9 px-4 text-right font-medium text-muted-foreground text-xs uppercase tracking-wide">
+                                            <th className="h-9 px-4 text-right font-semibold text-muted-foreground text-[11px] uppercase tracking-wider">
                                                 Valor gastado
                                             </th>
-                                            <th className="h-9 px-4 text-right font-medium text-muted-foreground text-xs uppercase tracking-wide">
+                                            <th className="h-9 px-4 text-right font-semibold text-muted-foreground text-[11px] uppercase tracking-wider">
                                                 Valor disponible
                                             </th>
                                         </tr>
@@ -487,8 +519,8 @@ const DistribucionAccordion = ({ anticipo, totalColumnas }: DistribucionAccordio
                                     </tbody>
                                     <tfoot>
                                         <tr className="border-t bg-muted/30">
-                                            <td colSpan={3} className="py-2 px-4 text-xs font-medium text-muted-foreground text-right uppercase tracking-wide">
-                                                Totales:
+                                            <td colSpan={2} className="py-2.5 px-4 text-xs font-semibold text-muted-foreground text-right uppercase tracking-wider">
+                                                Totales
                                             </td>
                                             <td className="py-2 px-4 text-right">
                                                 <span className="font-bold text-sm text-primary">
@@ -532,86 +564,6 @@ const DistribucionAccordion = ({ anticipo, totalColumnas }: DistribucionAccordio
 }
 
 // ─── Modal de Vista ───────────────────────────────────────────────────────────
-
-interface ViewModalProps {
-    anticipo: AnticipoOperativo
-    onClose: () => void
-}
-
-const ViewModal = ({ anticipo, onClose }: ViewModalProps) => {
-    const Campo = ({ label, value }: { label: string; value: string | number | null | undefined }) => (
-        <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</p>
-            <p className="text-sm font-medium">{value ?? <span className="text-muted-foreground italic">Sin valor</span>}</p>
-        </div>
-    )
-
-    return (
-        <Modal isOpen onClose={onClose} title="" className="max-w-2xl">
-            <div className="space-y-6">
-                <div className="flex items-center justify-between border-b pb-4">
-                    <div>
-                        <h2 className="text-lg font-bold">Egreso #{anticipo.numero_anticipo}</h2>
-                        <p className="text-sm text-muted-foreground">Detalle completo de la solicitud</p>
-                    </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getEstadoBadge(anticipo.estado)}`}>
-                        {anticipo.estado}
-                    </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                    <Campo label="Número de egreso" value={anticipo.numero_anticipo} />
-                    <Campo label="Solicitante" value={anticipo.usuario_nombre} />
-                    {anticipo.desembolso_docto && (
-                        <div className="col-span-2 text-sm font-semibold">
-                            PCE: {anticipo.desembolso_docto}
-                            {anticipo.desembolso_caja && ` · Caja ${anticipo.desembolso_caja}`}
-                        </div>
-                    )}
-                    <Campo label="Área / Departamento" value={anticipo.area_departamento} />
-                    <Campo label="Responsable aprobación" value={anticipo.responsable_aprobacion} />
-                    <Campo label="Forma de entrega" value={anticipo.forma_entrega} />
-                    <Campo label="Prioridad" value={anticipo.prioridad} />
-                </div>
-
-                <div className="rounded-lg bg-primary/5 border border-primary/20 p-4 grid grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Valor solicitado</p>
-                        <p className="text-xl font-bold text-primary">{formatters.currency(anticipo.valor_solicitado)}</p>
-                    </div>
-                    <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Valor distribuido</p>
-                        <p className="text-xl font-bold">{formatters.currency(anticipo.valor_distribuido)}</p>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                    <Campo label="Fecha solicitud" value={formatters.dateTime(anticipo.fecha_solicitud)} />
-                    <Campo label="Fecha requerida dinero" value={formatters.dateOnly(anticipo.fecha_requerida_dinero)} />
-                    <Campo label="Creado" value={formatters.dateTime(anticipo.created_at)} />
-                    <Campo label="Actualizado" value={formatters.dateTime(anticipo.updated_at)} />
-                    {anticipo.desembolso_fecha && <Campo label="Desembolsado" value={formatters.dateTime(anticipo.desembolso_fecha)} />}
-                </div>
-
-                <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Motivo general</p>
-                    <p className="text-sm">{anticipo.motivo_general ?? <span className="text-muted-foreground italic">Sin valor</span>}</p>
-                </div>
-
-                {anticipo.observaciones_financieras && (
-                    <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Observaciones financieras</p>
-                        <p className="text-sm">{anticipo.observaciones_financieras}</p>
-                    </div>
-                )}
-
-                <div className="flex justify-end">
-                    <Button onClick={onClose} variant="outline">Cerrar</Button>
-                </div>
-            </div>
-        </Modal>
-    )
-}
 
 // ─── Modal de Edición ─────────────────────────────────────────────────────────
 
@@ -741,10 +693,19 @@ export const EgresoPage = () => {
     const [docBusqueda, setDocBusqueda] = useState('')
     const [docEstado, setDocEstado] = useState('')
     const [docCaja, setDocCaja] = useState('')
-    const [docCo, setDocCo] = useState('')
     const [docDesde, setDocDesde] = useState('')
     const [docHasta, setDocHasta] = useState('')
     const [docSenalado, setDocSenalado] = useState<AnticipoOperativo | null>(null)
+    // Acordeón "en qué se gastó": por permiso (quien desembolsa, dispersa o revisa legalizaciones), no por usuario.
+    const puedeVerGasto = [P.DESEMBOLSAR_EGRESO, P.DESEMBOLSAR_ANTICIPO, P.DISPERSAR_EGRESO, P.REVISAR_LEGALIZACION, P.APROBAR_LEGALIZACION, P.ENVIAR_CONTABILIDAD].some((p) => puede(p))
+    const [docExpandidos, setDocExpandidos] = useState<Set<number>>(new Set())
+    const alternarDocExpandido = (id: number) =>
+        setDocExpandidos((prev) => {
+            const s = new Set(prev)
+            if (s.has(id)) s.delete(id)
+            else s.add(id)
+            return s
+        })
     const [autorizando, setAutorizando] = useState<AnticipoOperativo | null>(null)
     const [rechazando, setRechazando] = useState<AnticipoOperativo | null>(null)
     const [desembolsando, setDesembolsando] = useState<AnticipoOperativo | null>(null)
@@ -776,18 +737,12 @@ export const EgresoPage = () => {
         [todosDocumentosPce]
     )
 
-    const opcionesCoDoc = useMemo(
-        () => [...new Set(todosDocumentosPce.map((d) => (d.desembolso_co || d.centro_operacion_codigo)?.trim()).filter((v): v is string => Boolean(v)))].sort(),
-        [todosDocumentosPce]
-    )
-
     // Documentos PCE generados en SIESA al desembolsar (más recientes primero)
     const documentosPce = useMemo(() => {
         const q = docBusqueda.trim().toLowerCase()
         return todosDocumentosPce
             .filter((item) => !docEstado || normalizarEstado(estadoDocto(item)) === normalizarEstado(docEstado))
             .filter((item) => !docCaja || (item.desembolso_caja?.trim() ?? '') === docCaja)
-            .filter((item) => !docCo || ((item.desembolso_co || item.centro_operacion_codigo)?.trim() ?? '') === docCo)
             .filter((item) => {
                 if (!docDesde && !docHasta) return true
                 const iso = String(item.desembolso_fecha ?? '').slice(0, 10)
@@ -799,8 +754,17 @@ export const EgresoPage = () => {
             .filter((item) => !q || [item.desembolso_docto, item.numero_anticipo, item.usuario_nombre, item.motivo_general, item.desembolso_caja, item.desembolso_usuario_nombre, estadoDocto(item)]
                 .some((v) => String(v ?? '').toLowerCase().includes(q)))
             .sort((a, b) => String(b.desembolso_fecha ?? '').localeCompare(String(a.desembolso_fecha ?? '')))
-    }, [todosDocumentosPce, docBusqueda, docEstado, docCaja, docCo, docDesde, docHasta])
+    }, [todosDocumentosPce, docBusqueda, docEstado, docCaja, docDesde, docHasta])
     const totalDocumentosPce = todosDocumentosPce.length
+
+    const resumenEgresos = useMemo(() => {
+        const lista = solicitudes || []
+        const pendientes = lista.filter((i) => normalizarEstado(i.estado) === 'PENDIENTE').length
+        const totalDesembolsado = lista
+            .filter((i) => normalizarEstado(i.estado) === 'DESEMBOLSADO')
+            .reduce((acc, i) => acc + (Number(i.valor_aprobado ?? i.valor_solicitado) || 0), 0)
+        return { total: lista.length, pendientes, totalDesembolsado }
+    }, [solicitudes])
 
     const cerrarEstado = () => {
         if (guardandoEstado) return
@@ -863,55 +827,89 @@ export const EgresoPage = () => {
         {
             accessorKey: 'numero_anticipo',
             header: ({ column }) => (
-                <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')} className="h-8 px-2">
-                    N° Egreso <ArrowUpDown className="ml-2 h-4 w-4" />
-                </Button>
+                <button
+                    type="button"
+                    onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                >
+                    Egreso <ArrowUpDown className="h-3 w-3 opacity-60" />
+                </button>
             ),
             cell: ({ row }) => (
-                <span className="font-mono text-xs font-semibold text-primary">{row.getValue('numero_anticipo')}</span>
+                <div className="flex flex-col gap-0.5">
+                    <span className="inline-flex w-fit items-center rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
+                        {row.getValue('numero_anticipo')}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                        {formatters.dateTime(row.original.fecha_solicitud)}
+                    </span>
+                </div>
             ),
         },
         {
             accessorKey: 'usuario_nombre',
             header: ({ column }) => (
-                <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')} className="h-8 px-2">
-                    Solicitante <ArrowUpDown className="ml-2 h-4 w-4" />
-                </Button>
+                <button
+                    type="button"
+                    onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                >
+                    Solicitante <ArrowUpDown className="h-3 w-3 opacity-60" />
+                </button>
             ),
-            cell: ({ row }) => <span className="text-sm">{row.getValue('usuario_nombre')}</span>,
-        },
-        {
-            accessorKey: 'centro_operacion_codigo',
-            header: 'C.O.',
             cell: ({ row }) => {
-                const codigo = row.getValue('centro_operacion_codigo') as string | null
-                return codigo
-                    ? <span className="font-mono text-sm font-semibold">{codigo}</span>
-                    : <span className="text-xs italic text-muted-foreground">Sin asignar</span>
+                const nombre = row.getValue('usuario_nombre') as string
+                return (
+                    <div className="flex items-center gap-2.5 min-w-[160px]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-foreground/80">
+                            {inicialesNombre(nombre)}
+                        </span>
+                        <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-semibold text-foreground leading-tight">
+                                {capitalizarNombre(nombre)}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                                {row.original.area_departamento || 'Sin área'}
+                            </p>
+                        </div>
+                    </div>
+                )
             },
-        },
-        {
-            accessorKey: 'area_departamento',
-            header: 'Área',
-            cell: ({ row }) => <span className="text-sm">{row.getValue('area_departamento')}</span>,
         },
         {
             accessorKey: 'motivo_general',
             header: 'Motivo',
             cell: ({ row }) => {
                 const value = row.getValue('motivo_general') as string
-                return <span className="text-sm text-muted-foreground">{value ? formatters.truncate(value, 35) : '—'}</span>
+                return (
+                    <span
+                        title={value || undefined}
+                        className="block max-w-[240px] truncate text-[13px] text-foreground/80"
+                    >
+                        {value || <span className="italic text-muted-foreground">Sin motivo</span>}
+                    </span>
+                )
             },
         },
         {
             accessorKey: 'valor_solicitado',
             header: ({ column }) => (
-                <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')} className="h-8 px-2">
-                    Valor solicitado <ArrowUpDown className="ml-2 h-4 w-4" />
-                </Button>
+                <div className="text-right">
+                    <button
+                        type="button"
+                        onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                        Valor <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                </div>
             ),
             cell: ({ row }) => (
-                <span className="text-sm font-medium">{formatters.currency(row.getValue('valor_solicitado'))}</span>
+                <div className="text-right">
+                    <span className="font-mono text-sm font-bold tabular-nums text-foreground">
+                        {formatters.currency(row.getValue('valor_solicitado'))}
+                    </span>
+                </div>
             ),
         },
         {
@@ -920,7 +918,7 @@ export const EgresoPage = () => {
             cell: ({ row }) => {
                 const prioridad = row.getValue('prioridad') as string
                 return prioridad ? (
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${getPrioridadBadge(prioridad)}`}>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${getPrioridadBadge(prioridad)}`}>
                         {prioridad}
                     </span>
                 ) : (
@@ -934,7 +932,8 @@ export const EgresoPage = () => {
             cell: ({ row }) => {
                 const estado = row.getValue('estado') as string
                 return estado ? (
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${getEstadoBadge(estado)}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${getEstadoBadge(estado)}`}>
+                        <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(estado))} />
                         {estado}
                     </span>
                 ) : (
@@ -944,54 +943,47 @@ export const EgresoPage = () => {
         },
         {
             id: 'pce',
-            header: 'PCE',
+            header: 'Documento',
             cell: ({ row }) => row.original.desembolso_docto
-                ? <span className="whitespace-nowrap font-mono text-xs font-semibold">{row.original.desembolso_docto}</span>
+                ? (
+                    <span className="inline-flex items-center rounded-md border border-border bg-muted/40 px-2 py-0.5 whitespace-nowrap font-mono text-xs font-semibold text-foreground">
+                        {row.original.desembolso_docto}
+                    </span>
+                )
                 : <span className="text-muted-foreground text-xs">—</span>,
-        },
-        {
-            accessorKey: 'fecha_solicitud',
-            header: ({ column }) => (
-                <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')} className="h-8 px-2">
-                    Fecha solicitud <ArrowUpDown className="ml-2 h-4 w-4" />
-                </Button>
-            ),
-            cell: ({ row }) => (
-                <span className="text-sm text-muted-foreground">{formatters.dateTime(row.getValue('fecha_solicitud'))}</span>
-            ),
         },
         {
             id: 'acciones',
             header: () => <div className="text-right pr-2">Acciones</div>,
             cell: ({ row }) => (
-                <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+                <div className="flex justify-end items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
                     <Button
                         variant="ghost"
                         size="sm"
                         onClick={(e) => { e.stopPropagation(); setViewingAnticipo(row.original) }}
-                        className="h-8 w-8 p-0 border border-primary/20 text-primary hover:bg-primary/10"
-                        title="Ver detalle"
+                        className="h-8 w-8 p-0 rounded-lg border border-border/80 text-muted-foreground hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
+                        title="Ver detalle y trazabilidad"
                     >
                         <Eye className="h-4 w-4" />
                     </Button>
                     {normalizarEstado(row.original.estado) === 'PENDIENTE' && puede(P.AUTORIZAR_EGRESO) && (
                         <>
-                            <Button variant="outline" size="sm" onClick={() => { setErrorEstado(null); setAutorizando(row.original) }}>Autorizar</Button>
-                            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => { setErrorEstado(null); setMotivoRechazo(''); setRechazando(row.original) }}>Rechazar</Button>
+                            <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold" onClick={() => { setErrorEstado(null); setAutorizando(row.original) }}>Autorizar</Button>
+                            <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold text-destructive hover:text-destructive" onClick={() => { setErrorEstado(null); setMotivoRechazo(''); setRechazando(row.original) }}>Rechazar</Button>
                         </>
                     )}
                     {['AUTORIZADA', 'ESPERA EFECTIVO'].includes(normalizarEstado(row.original.estado)) && puede(P.DESEMBOLSAR_EGRESO) && (
-                        <Button variant="outline" size="sm" onClick={() => setDesembolsando(row.original)}>Desembolsar</Button>
+                        <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold" onClick={() => setDesembolsando(row.original)}>Desembolsar</Button>
                     )}
                     {['AUTORIZADA', 'ESPERA EFECTIVO'].includes(normalizarEstado(row.original.estado)) && puede(P.RECHAZAR_EGRESO) && (
-                        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => { setErrorEstado(null); setMotivoRechazo(''); setRechazando(row.original) }}>Rechazar</Button>
+                        <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold text-destructive hover:text-destructive" onClick={() => { setErrorEstado(null); setMotivoRechazo(''); setRechazando(row.original) }}>Rechazar</Button>
                     )}
                     {puede(P.EDITAR_EGRESO) && (
                         <Button
                             variant="ghost"
                             size="sm"
                             onClick={(e) => { e.stopPropagation(); setEditingAnticipo(row.original) }}
-                            className="h-8 w-8 p-0 border border-muted-foreground/20 text-muted-foreground hover:bg-muted/50"
+                            className="h-8 w-8 p-0 rounded-lg border border-border/80 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                             title="Editar"
                         >
                             <Edit className="h-4 w-4" />
@@ -1016,44 +1008,39 @@ export const EgresoPage = () => {
     })
 
     return (
-        <div className="nu mx-auto max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8 2xl:max-w-[1600px] xl:[zoom:1.12] 2xl:[zoom:1.15]">
+        <div className="nu w-full space-y-6 p-4 xl:[zoom:1.12] 2xl:[zoom:1.15]">
             {/* Contenedor principal idéntico a Recibo de Caja */}
             <div className="space-y-6 nu-card">
-                {/* Barra de pestañas estilo píldora */}
+                {/* Barra de pestañas y métricas rápidas */}
                 <div className="flex flex-wrap items-center gap-3 px-4 pt-4">
-                    <div className="flex flex-wrap gap-1 nu-seg">
-                        {([
-                            ['egresos', 'Egresos', Receipt],
-                            ['documentos', `Documentos (${totalDocumentosPce})`, FileText],
-                            ...(puede(P.DISPERSAR_EGRESO) ? ([['dispersion', 'Dispersión', Send]] as const) : []),
-                            ...(puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION) || puede(P.ENVIAR_CONTABILIDAD) ? ([['legalizaciones', 'Legalizaciones', ClipboardCheck]] as const) : []),
-                        ] as const).map(([id, etiqueta, Icono]) => (
-                            <button
-                                key={id}
-                                type="button"
-                                onClick={() => setVista(id)}
-                                className={cn(
-                                    'flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all',
-                                    vista === id
-                                        ? 'bg-card text-foreground shadow-xs'
-                                        : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-                                )}
-                            >
-                                <Icono className="h-3.5 w-3.5" /> {etiqueta}
-                            </button>
-                        ))}
-                    </div>
+                    <Pestanas
+                        value={vista}
+                        onChange={setVista}
+                        items={[
+                            { id: 'egresos', etiqueta: 'Egresos', icono: Receipt },
+                            { id: 'documentos', etiqueta: `Documentos (${totalDocumentosPce})`, icono: FileText },
+                            { id: 'dispersion', etiqueta: 'Dispersión', icono: Send, oculta: !puede(P.DISPERSAR_EGRESO) },
+                            { id: 'legalizaciones', etiqueta: 'Legalizaciones', icono: ClipboardCheck, oculta: !(puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION) || puede(P.ENVIAR_CONTABILIDAD)) },
+                        ]}
+                    />
 
                     <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
-                        {solicitudes && (
-                            <div className="flex items-center gap-2 nu-card px-3.5 py-2">
-                                <span className="font-medium text-muted-foreground">Solicitudes:</span>
-                                <span className="font-mono font-bold text-foreground">{solicitudes.length}</span>
-                            </div>
+                        {resumenEgresos.pendientes > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => { setVista('egresos'); setFiltroEstado('PENDIENTE') }}
+                                className="flex items-center gap-2 rounded-xl border border-blue-500/25 bg-blue-500/[0.06] px-3.5 py-2 transition-colors hover:bg-blue-500/10"
+                            >
+                                <span className="h-2 w-2 rounded-full bg-blue-500" />
+                                <span className="font-medium text-blue-700 dark:text-blue-400">Por autorizar</span>
+                                <span className="font-mono font-bold tabular-nums text-blue-700 dark:text-blue-300">{resumenEgresos.pendientes}</span>
+                            </button>
                         )}
-                        <div className="flex items-center gap-2 nu-card px-3.5 py-2">
-                            <span className="font-medium text-muted-foreground">Documentos PCE:</span>
-                            <span className="font-mono font-bold text-primary">{totalDocumentosPce}</span>
+                        <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-2">
+                            <span className="font-medium text-muted-foreground">Desembolsado</span>
+                            <span className="font-mono text-[13px] font-bold tabular-nums text-foreground">
+                                {formatters.currency(resumenEgresos.totalDesembolsado)}
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -1095,18 +1082,6 @@ export const EgresoPage = () => {
                                         <option value="">Todos los estados</option>
                                         {opcionesEstadoDoc.map((est) => (
                                             <option key={est} value={est}>{est}</option>
-                                        ))}
-                                    </Select>
-
-                                    <Select
-                                        value={docCo}
-                                        onChange={(e) => setDocCo(e.target.value)}
-                                        className="nu-control nu-control-sm text-xs"
-                                        aria-label="Filtrar por centro de operación"
-                                    >
-                                        <option value="">Todos los C.O.</option>
-                                        {opcionesCoDoc.map((co) => (
-                                            <option key={co} value={co}>C.O. {co}</option>
                                         ))}
                                     </Select>
 
@@ -1157,11 +1132,12 @@ export const EgresoPage = () => {
                                         <table className="w-full text-xs">
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="border-b border-border">
-                                                    {['Documento', 'Fecha', 'Solicitante', 'Desembolsó', 'C.O.', 'Estado', 'Valor'].map((h) => (
+                                                    <th className="w-8 bg-muted shadow-[inset_0_-1px_0_hsl(var(--border))]" aria-label="Ver en qué se gastó" />
+                                                    {['Documento', 'Fecha', 'Solicitante', 'Desembolsó', 'Caja', 'Estado', 'Valor', ''].map((h) => (
                                                         <th
                                                             key={h}
                                                             className={cn(
-                                                                'whitespace-nowrap bg-muted px-4 py-3 text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]',
+                                                                'whitespace-nowrap bg-muted px-4 py-3 text-[11px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]',
                                                                 h === 'Valor' ? 'text-right' : h === 'Estado' ? 'text-center' : 'text-left'
                                                             )}
                                                         >
@@ -1173,60 +1149,91 @@ export const EgresoPage = () => {
                                             <tbody>
                                                 {documentosPce.length === 0 ? (
                                                     <tr>
-                                                        <td colSpan={7} className="py-14 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                                                        <td colSpan={9} className="py-14 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
                                                             No hay documentos de egreso para los filtros seleccionados
                                                         </td>
                                                     </tr>
                                                 ) : (
                                                     documentosPce.map((d) => {
-                                                        const co = d.desembolso_co || d.centro_operacion_codigo || '—'
                                                         const valor = d.valor_aprobado ?? d.valor_solicitado
+                                                        const expandido = docExpandidos.has(d.id)
                                                         return (
+                                                            <Fragment key={d.id}>
                                                             <tr
-                                                                key={d.id}
-                                                                onClick={() => setViewingAnticipo(d)}
+                                                                onClick={() => (puedeVerGasto ? alternarDocExpandido(d.id) : setViewingAnticipo(d))}
                                                                 onMouseEnter={() => setDocSenalado(d)}
                                                                 className={cn(
                                                                     'cursor-pointer border-b border-border/40 transition-colors last:border-0 hover:bg-muted/30',
-                                                                    docSenalado?.id === d.id && 'bg-primary/5'
+                                                                    docSenalado?.id === d.id && 'bg-primary/[0.04]'
                                                                 )}
-                                                                title="Ver detalle del documento"
+                                                                title={puedeVerGasto ? (expandido ? 'Ocultar en qué se gastó' : 'Ver en qué se gastó') : 'Ver detalle del documento'}
                                                             >
-                                                                <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-primary">
-                                                                    <span className="flex items-center gap-1">
+                                                                <td className="py-3.5 pl-3">
+                                                                    {puedeVerGasto && <button
+                                                                        type="button"
+                                                                        onClick={(e) => { e.stopPropagation(); alternarDocExpandido(d.id) }}
+                                                                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                                        title={expandido ? 'Ocultar en qué se gastó' : 'Ver en qué se gastó'}
+                                                                        aria-expanded={expandido}
+                                                                    >
+                                                                        <ChevronRight className={cn('h-4 w-4 transition-transform', expandido && 'rotate-90')} />
+                                                                    </button>}
+                                                                </td>
+                                                                <td className="whitespace-nowrap px-4 py-3.5">
+                                                                    <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
                                                                         <Hash className="h-3 w-3" />
                                                                         {d.desembolso_docto}
                                                                     </span>
-                                                                    <p className="font-mono text-[10px] font-normal text-muted-foreground">{d.numero_anticipo}</p>
+                                                                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{d.numero_anticipo}</p>
                                                                 </td>
-                                                                <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground">
+                                                                <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[13px] text-muted-foreground">
                                                                     {formatters.dateOnly(d.desembolso_fecha)}
                                                                 </td>
-                                                                <td className="max-w-[260px] px-4 py-3">
-                                                                    <p className="truncate font-medium text-foreground">{d.usuario_nombre}</p>
-                                                                    <p className="truncate text-[10px] text-muted-foreground">{d.motivo_general || d.area_departamento}</p>
+                                                                <td className="max-w-[260px] px-4 py-3.5">
+                                                                    <p className="truncate text-[13.5px] font-semibold text-foreground">{capitalizarNombre(d.usuario_nombre)}</p>
+                                                                    <p className="truncate text-xs text-muted-foreground">{d.motivo_general || d.area_departamento}</p>
                                                                 </td>
-                                                                <td className="max-w-[200px] px-4 py-3">
-                                                                    <p className="truncate font-medium text-foreground">{d.desembolso_usuario_nombre ?? '—'}</p>
-                                                                    <p className="text-[10px] text-muted-foreground">Tesorería</p>
+                                                                <td className="max-w-[200px] px-4 py-3.5">
+                                                                    <p className="truncate text-[13px] font-medium text-foreground">{capitalizarNombre(d.desembolso_usuario_nombre)}</p>
+                                                                    <p className="text-[11px] text-muted-foreground">Tesorería</p>
                                                                 </td>
-                                                                <td className="px-4 py-3">
-                                                                    <p className="font-mono font-bold text-foreground">{co}</p>
-                                                                    <p className="whitespace-nowrap text-[10px] text-muted-foreground">{d.desembolso_caja ?? '—'}</p>
+                                                                <td className="whitespace-nowrap px-4 py-3.5">
+                                                                    <span className="inline-flex items-center rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-xs font-medium text-foreground">
+                                                                        {d.desembolso_caja ?? '—'}
+                                                                    </span>
                                                                 </td>
-                                                                <td className="whitespace-nowrap px-4 py-3 text-center">
+                                                                <td className="whitespace-nowrap px-4 py-3.5 text-center">
                                                                     {estadoDocto(d) ? (
-                                                                        <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase', getEstadoBadge(estadoDocto(d)))}>
+                                                                        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase', getEstadoBadge(estadoDocto(d)))}>
+                                                                            <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(estadoDocto(d)))} />
                                                                             {estadoDocto(d)}
                                                                         </span>
                                                                     ) : (
                                                                         <span className="text-muted-foreground">—</span>
                                                                     )}
                                                                 </td>
-                                                                <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
+                                                                <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono text-sm font-bold tabular-nums text-foreground">
                                                                     {formatters.currency(valor)}
                                                                 </td>
+                                                                <td className="py-3.5 pr-3 text-right">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={(e) => { e.stopPropagation(); setViewingAnticipo(d) }}
+                                                                        className="rounded-lg border border-border/80 p-1.5 text-muted-foreground hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
+                                                                        title="Ver detalle y trazabilidad"
+                                                                    >
+                                                                        <Eye className="h-4 w-4" />
+                                                                    </button>
+                                                                </td>
                                                             </tr>
+                                                            {expandido && (
+                                                                <tr className="border-b border-border/40 bg-muted/10">
+                                                                    <td colSpan={9} className="px-4 py-3 pl-12">
+                                                                        <TrazabilidadEgreso solicitudId={d.id} valorDesembolsado={Number(valor) || 0} />
+                                                                    </td>
+                                                                </tr>
+                                                            )}
+                                                            </Fragment>
                                                         )
                                                     })
                                                 )}
@@ -1270,7 +1277,7 @@ export const EgresoPage = () => {
                                                         </span>
                                                     </div>
 
-                                                    <div className="space-y-2.5 text-xs">
+                                                    <div className="space-y-3 text-[13px]">
                                                         <div className="flex justify-between gap-2">
                                                             <span className="text-muted-foreground">Anticipo</span>
                                                             <span className="font-mono font-semibold text-foreground">{docSenalado.numero_anticipo}</span>
@@ -1281,7 +1288,7 @@ export const EgresoPage = () => {
                                                         </div>
                                                         <div className="flex justify-between gap-2">
                                                             <span className="text-muted-foreground">Solicitante</span>
-                                                            <span className="truncate font-medium text-foreground">{docSenalado.usuario_nombre}</span>
+                                                            <span className="truncate font-medium text-foreground">{capitalizarNombre(docSenalado.usuario_nombre)}</span>
                                                         </div>
                                                         <div className="flex justify-between gap-2">
                                                             <span className="text-muted-foreground">Área</span>
@@ -1289,38 +1296,49 @@ export const EgresoPage = () => {
                                                         </div>
                                                         <div className="flex justify-between gap-2">
                                                             <span className="text-muted-foreground">Desembolsó</span>
-                                                            <span className="truncate font-medium text-foreground">{docSenalado.desembolso_usuario_nombre ?? '—'}</span>
+                                                            <span className="truncate font-medium text-foreground">{capitalizarNombre(docSenalado.desembolso_usuario_nombre)}</span>
                                                         </div>
                                                         <div className="flex justify-between gap-2">
-                                                            <span className="text-muted-foreground">Caja / C.O.</span>
+                                                            <span className="text-muted-foreground">Caja</span>
                                                             <span className="font-mono text-foreground">
-                                                                {docSenalado.desembolso_caja ?? '—'} · {docSenalado.desembolso_co || docSenalado.centro_operacion_codigo || '—'}
+                                                                {docSenalado.desembolso_caja ?? '—'}
                                                             </span>
                                                         </div>
                                                         {docSenalado.desembolso_docto_estado_codigo === 2 && (docSenalado.desembolso_docto_usuario_anulacion || docSenalado.desembolso_docto_fecha_anulacion) && (
                                                             <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive">
                                                                 <p className="font-semibold">Cancelado en SIESA</p>
                                                                 {docSenalado.desembolso_docto_usuario_anulacion && (
-                                                                    <p className="mt-0.5 text-[11px]">Por: {docSenalado.desembolso_docto_usuario_anulacion}</p>
+                                                                    <p className="mt-0.5 text-xs">Por: {docSenalado.desembolso_docto_usuario_anulacion}</p>
                                                                 )}
                                                                 {docSenalado.desembolso_docto_fecha_anulacion && (
-                                                                    <p className="font-mono text-[11px]">{formatters.dateTime(docSenalado.desembolso_docto_fecha_anulacion)}</p>
+                                                                    <p className="font-mono text-xs">{formatters.dateTime(docSenalado.desembolso_docto_fecha_anulacion)}</p>
                                                                 )}
                                                             </div>
                                                         )}
                                                         {docSenalado.motivo_general && (
-                                                            <div className="border-t border-border/60 pt-2.5">
-                                                                <p className="mb-1 text-muted-foreground">Motivo</p>
-                                                                <p className="text-foreground">{docSenalado.motivo_general}</p>
+                                                            <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+                                                                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Motivo</p>
+                                                                <p className="text-[13px] text-foreground">{docSenalado.motivo_general}</p>
                                                             </div>
                                                         )}
                                                     </div>
 
-                                                    <div className="grid grid-cols-[1fr_auto] items-center gap-2 border-t border-border pt-4 text-base font-bold">
-                                                        <span>Total desembolsado</span>
-                                                        <span className="font-mono tabular-nums text-primary">
-                                                            {formatters.currency(docSenalado.valor_aprobado ?? docSenalado.valor_solicitado)}
-                                                        </span>
+                                                    <div className="space-y-3 border-t border-border pt-4">
+                                                        <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-base font-bold">
+                                                            <span>Total desembolsado</span>
+                                                            <span className="font-mono tabular-nums text-primary">
+                                                                {formatters.currency(docSenalado.valor_aprobado ?? docSenalado.valor_solicitado)}
+                                                            </span>
+                                                        </div>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="w-full gap-2 rounded-xl text-xs font-semibold"
+                                                            onClick={() => setViewingAnticipo(docSenalado)}
+                                                        >
+                                                            <Eye className="h-3.5 w-3.5" />
+                                                            Ver detalle y trazabilidad
+                                                        </Button>
                                                     </div>
                                                 </motion.div>
                                             )}
@@ -1356,23 +1374,33 @@ export const EgresoPage = () => {
                                 </div>
                             </div>
 
-                            <div role="group" aria-label="Filtrar egresos por estado" className="flex flex-wrap gap-1.5">
+                            <div role="group" aria-label="Filtrar egresos por estado" className="flex flex-wrap gap-2">
                                 {filtrosEstado.map(({ estado, etiqueta }) => {
                                     const cantidad = estado === 'TODOS' ? (solicitudes?.length ?? 0) : (solicitudes || []).filter((item) => normalizarEstado(item.estado) === estado).length
+                                    const activo = filtroEstado === estado
                                     return (
                                         <button
                                             key={estado}
                                             type="button"
-                                            aria-pressed={filtroEstado === estado}
+                                            aria-pressed={activo}
                                             onClick={() => { setFiltroEstado(estado); table.setPageIndex(0) }}
                                             className={cn(
-                                                'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
-                                                filtroEstado === estado
-                                                    ? 'bg-primary text-primary-foreground'
-                                                    : 'bg-[var(--nu-fill)] text-muted-foreground hover:bg-[var(--nu-fill-2)] hover:text-foreground'
+                                                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all',
+                                                activo
+                                                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                                                    : 'border-border/80 bg-card text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground'
                                             )}
                                         >
-                                            {etiqueta} <span className="ml-1 font-mono tabular-nums">{cantidad}</span>
+                                            {estado !== 'TODOS' && (
+                                                <span className={cn('h-1.5 w-1.5 rounded-full', activo ? 'bg-primary-foreground' : getEstadoDot(estado))} />
+                                            )}
+                                            <span>{etiqueta}</span>
+                                            <span className={cn(
+                                                'rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums',
+                                                activo ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+                                            )}>
+                                                {cantidad}
+                                            </span>
                                         </button>
                                     )
                                 })}
@@ -1380,12 +1408,12 @@ export const EgresoPage = () => {
 
                             <div className="nu-card overflow-hidden">
                                 <div className="max-h-[calc(100vh-16rem)] overflow-auto">
-                                    <table className="w-full text-xs">
+                                    <table className="w-full text-sm">
                                         <thead className="sticky top-0 z-10">
                                             {table.getHeaderGroups().map((headerGroup) => (
                                                 <tr key={headerGroup.id} className="border-b border-border">
                                                     {headerGroup.headers.map((header) => (
-                                                        <th key={header.id} className="whitespace-nowrap bg-muted px-3 py-3 text-left text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]">
+                                                        <th key={header.id} className="whitespace-nowrap bg-muted/70 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs shadow-[inset_0_-1px_0_hsl(var(--border))]">
                                                             {header.isPlaceholder
                                                                 ? null
                                                                 : flexRender(header.column.columnDef.header, header.getContext())}
@@ -1401,14 +1429,14 @@ export const EgresoPage = () => {
                                                     return (
                                                         <Fragment key={row.id}>
                                                             <motion.tr
-                                                                className={cn('cursor-pointer border-b border-border/40 transition-colors last:border-0 hover:bg-muted/30', isExpanded && 'bg-primary/5')}
+                                                                className={cn('cursor-pointer border-b border-border/50 transition-colors last:border-0 hover:bg-muted/35', isExpanded && 'bg-primary/[0.04]')}
                                                                 onClick={() => toggleRow(row.original.id)}
                                                                 initial={{ opacity: 0, y: 6 }}
                                                                 animate={{ opacity: 1, y: 0 }}
                                                                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                                                             >
                                                                 {row.getVisibleCells().map((cell) => (
-                                                                    <td key={cell.id} className="px-3 py-3 align-middle">
+                                                                    <td key={cell.id} className="px-4 py-3.5 align-middle">
                                                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                                                     </td>
                                                                 ))}
@@ -1471,7 +1499,12 @@ export const EgresoPage = () => {
 
             {/* Modal de vista */}
             {viewingAnticipo && (
-                <ViewModal anticipo={viewingAnticipo} onClose={() => setViewingAnticipo(null)} />
+                <DetalleEgresoModal
+                    anticipo={viewingAnticipo}
+                    onClose={() => setViewingAnticipo(null)}
+                    estadoBadgeClass={getEstadoBadge(viewingAnticipo.estado)}
+                    prioridadBadgeClass={getPrioridadBadge(viewingAnticipo.prioridad)}
+                />
             )}
 
             {/* Modal de edición */}

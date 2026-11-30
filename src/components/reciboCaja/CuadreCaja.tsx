@@ -6,6 +6,7 @@ import { MontoAlineado } from '@/components/ui/monto-alineado'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { cn } from '@/lib/utils'
+import { Pestanas } from '@/components/ui/pestanas'
 import { formatters } from '@/utils/formatters'
 import { calcularCuadre, TIPOS_LIQUIDAN_TARJETA, type ColumnaMonto, type ConceptoCalculado, type MontosCuadre } from './cuadreCajaCalculos'
 import { Cargando } from '@/components/ui/cargando'
@@ -242,17 +243,17 @@ function DetalleConcepto({ concepto }: { concepto: ConceptoCalculado }) {
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {esRecaudo && (
-            <div className="flex gap-1 nu-seg">
-              {([['todos', 'Todos'], ['APP', 'App/Web'], ['SIESA', 'SIESA'], ['consignacion', 'Con consignación']] as const).map(([valor, etiqueta]) => (
-                <button
-                  key={valor}
-                  onClick={() => cambiarFiltro(valor)}
-                  className={cn('rounded-full px-3 py-1 text-[11px] font-semibold transition-all', filtro === valor ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
-                >
-                  {etiqueta}
-                </button>
-              ))}
-            </div>
+            <Pestanas
+              tamano="sm"
+              value={filtro}
+              onChange={cambiarFiltro}
+              items={[
+                { id: 'todos', etiqueta: 'Todos' },
+                { id: 'APP', etiqueta: 'App/Web' },
+                { id: 'SIESA', etiqueta: 'SIESA' },
+                { id: 'consignacion', etiqueta: 'Con consignación' },
+              ]}
+            />
           )}
           <Input
             className="h-8 w-56 text-xs"

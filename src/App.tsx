@@ -44,9 +44,7 @@ const AsignacionCobroPage = lazy(() => import('@/pages/AsignacionCobroPage').the
 const MvpLogisticaPage = lazy(() => import('@/pages/MvpLogisticaPage').then(m => ({ default: m.MvpLogisticaPage })))
 const UbicacionRcPage = lazy(() => import('@/pages/UbicacionRcPage').then(m => ({ default: m.UbicacionRcPage })))
 const MaestroCuentasBancariasPage = lazy(() => import('@/pages/MaestroCuentasBancariasPage').then(m => ({ default: m.MaestroCuentasBancariasPage })))
-const MaestroConceptosPage = lazy(() => import('@/pages/MaestroConceptosPage').then(m => ({ default: m.MaestroConceptosPage })))
-const MaestroMaquinariaPage = lazy(() => import('@/pages/MaestroMaquinariaPage').then(m => ({ default: m.MaestroMaquinariaPage })))
-const InterfazContableVehiculosPage = lazy(() => import('@/pages/InterfazContableVehiculosPage').then(m => ({ default: m.InterfazContableVehiculosPage })))
+const MaestroEgresoPage = lazy(() => import('@/pages/MaestroEgresoPage').then(m => ({ default: m.MaestroEgresoPage })))
 const OrganizarMenuPage = lazy(() => import('@/pages/OrganizarMenuPage').then(m => ({ default: m.OrganizarMenuPage })))
 const MaestroModulosPage = lazy(() => import('@/pages/MaestroModulosPage').then(m => ({ default: m.MaestroModulosPage })))
 const EgresoPage = lazy(() => import('@/pages/EgresoPage').then(m => ({ default: m.EgresoPage })))
@@ -85,20 +83,15 @@ function RutasApp({ ubicacion }: { ubicacion: Location }) {
                 <ProtectedRoute permiso={PERMISOS.EGRESO}><EgresoPage /></ProtectedRoute>
             } />
 
-            {/* Relación de Conceptos: protegido por VER_CONCEPTOS (solo rol Administrador) */}
-            <Route path="/maestro/relacion-conceptos" element={
-                <ProtectedRoute permiso={PERMISOS.CONCEPTOS}><MaestroConceptosPage /></ProtectedRoute>
+            {/* Maestros del egreso en una página con pestañas (conceptos, camiones, tarifas, cuenta contable, maquinaria).
+                Entra quien tenga cualquiera de sus permisos; cada pestaña se muestra según el suyo. */}
+            <Route path="/maestro/egresos-fijos" element={
+                <ProtectedRoute algunPermiso={[PERMISOS.EGRESOS_FIJOS, PERMISOS.CONCEPTOS, PERMISOS.INTERFAZ_CONTABLE, PERMISOS.MAQUINARIA]}><MaestroEgresoPage /></ProtectedRoute>
             } />
-
-            {/* Maquinaria: protegido por VER_MAQUINARIA (solo rol Administrador) */}
-            <Route path="/maestro/maquinaria" element={
-                <ProtectedRoute permiso={PERMISOS.MAQUINARIA}><MaestroMaquinariaPage /></ProtectedRoute>
-            } />
-
-            {/* Interfaz Contable Vehículos: protegido por VER_INTERFAZ_CONTABLE */}
-            <Route path="/maestro/interfaz-contable-vehiculos" element={
-                <ProtectedRoute permiso={PERMISOS.INTERFAZ_CONTABLE}><InterfazContableVehiculosPage /></ProtectedRoute>
-            } />
+            {/* Rutas viejas: llevan a su pestaña */}
+            <Route path="/maestro/relacion-conceptos" element={<Navigate to="/maestro/egresos-fijos?tab=conceptos" replace />} />
+            <Route path="/maestro/maquinaria" element={<Navigate to="/maestro/egresos-fijos?tab=maquinaria" replace />} />
+            <Route path="/maestro/interfaz-contable-vehiculos" element={<Navigate to="/maestro/egresos-fijos?tab=cuentas" replace />} />
 
             {/* Maestro de Cajas: protegido por VER_CAJAS (solo rol Administrador) */}
             <Route path="/maestro/cajas" element={

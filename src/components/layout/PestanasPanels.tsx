@@ -3,6 +3,7 @@ import { UNSAFE_LocationContext, useLocation, useNavigate, type Location } from 
 import { Cargando } from '@/components/ui/cargando'
 import { useAuthStore } from '@/store/authStore'
 import { usePestanasStore } from '@/store/pestanasStore'
+import { PestanaActivaContext } from '@/hooks/usePaginaVisible'
 import {
   INICIO, abrirPestana, cerrarPestana, claveDe, guardarPestanas, leerPestanas, tieneRuta, type Pestana,
 } from '@/config/pestanas'
@@ -106,9 +107,12 @@ export function PestanasPanels({ renderRutas }: { renderRutas: (location: Locati
         return (
           <div key={tab.key} hidden={!esActiva} className={esActiva ? 'h-full' : undefined}>
             <UNSAFE_LocationContext.Provider value={{ ...contextoRuta, location: ubicacion }}>
-              <Suspense fallback={<Cargando texto="Cargando" className="h-full" />}>
-                {renderRutas(ubicacion)}
-              </Suspense>
+              {/* Las páginas ocultas siguen montadas: así saben que no se están viendo y pausan su tiempo real. */}
+              <PestanaActivaContext.Provider value={esActiva}>
+                <Suspense fallback={<Cargando texto="Cargando" className="h-full" />}>
+                  {renderRutas(ubicacion)}
+                </Suspense>
+              </PestanaActivaContext.Provider>
             </UNSAFE_LocationContext.Provider>
           </div>
         )

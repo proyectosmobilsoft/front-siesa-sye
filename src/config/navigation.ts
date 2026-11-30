@@ -29,7 +29,6 @@ import {
   Route,
   MapPin,
   Truck,
-  Calculator,
   Settings,
   SlidersHorizontal,
   Settings2,
@@ -341,29 +340,13 @@ export const navigation: NavItem[] = [
         subtitle: 'Condiciones y descuentos de pago',
         permiso: PERMISOS.DESCUENTOS,
       },
-      // Relación de Conceptos: permiso VER_CONCEPTOS, asignado solo al rol Administrador
+      // Egresos fijos: todos los maestros del egreso en pestañas (conceptos, camiones, tarifas, cuenta contable, maquinaria)
       {
-        name: 'Relación de Conceptos',
-        href: '/maestro/relacion-conceptos',
-        icon: ListChecks,
-        subtitle: 'Catálogo de conceptos de gasto operativo',
-        permiso: PERMISOS.CONCEPTOS,
-      },
-      // Maquinaria: solo lectura, los datos viven en la BD Vehiman
-      {
-        name: 'Maquinaria',
-        href: '/maestro/maquinaria',
+        name: 'Egresos fijos',
+        href: '/maestro/egresos-fijos',
         icon: Truck,
-        subtitle: 'Inventario de equipos y maquinaria',
-        permiso: PERMISOS.MAQUINARIA,
-      },
-      // Interfaz Contable Vehículos: cuenta contable por placa de cada conductor
-      {
-        name: 'Interfaz Contable Vehículos',
-        href: '/maestro/interfaz-contable-vehiculos',
-        icon: Calculator,
-        subtitle: 'Cuenta contable asociada a cada placa del conductor',
-        permiso: PERMISOS.INTERFAZ_CONTABLE,
+        subtitle: 'Conceptos, camiones, tarifas, cuenta contable y maquinaria',
+        permiso: PERMISOS.EGRESOS_FIJOS,
       },
     ],
   },

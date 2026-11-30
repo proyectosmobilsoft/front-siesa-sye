@@ -36,6 +36,7 @@ import { formatters } from '@/utils/formatters'
 import { estadoRCBadge, estadoRCLabel } from '@/utils/badges'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
+import { Pestanas } from '@/components/ui/pestanas'
 import { usePermiso } from '@/hooks/usePermiso'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -1469,33 +1470,14 @@ export const TesoreriaEntregaRecaudoPage = () => {
             <ResumenPeriodo pendientes={pendientesQuery.data} confirmadas={confirmadasQuery.data} totalVigente={resumenRC.totalVigente} />
 
             <div className="flex items-center border-b border-border/60">
-                <div className="flex space-x-1 rounded-xl bg-muted/60 p-1">
-                    <button
-                        onClick={() => setTabPrincipal('flujo')}
-                        className={cn(
-                            'flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all',
-                            tabPrincipal === 'flujo'
-                                ? 'bg-card text-foreground shadow-xs'
-                                : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-                        )}
-                    >
-                        <Landmark className="h-3.5 w-3.5" /> Entregas
-                    </button>
-                    <button
-                        onClick={() => setTabPrincipal('incidentes')}
-                        className={cn(
-                            'flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all',
-                            tabPrincipal === 'incidentes'
-                                ? 'bg-card text-foreground shadow-xs'
-                                : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-                        )}
-                    >
-                        <AlertCircle className="h-3.5 w-3.5" /> Incidentes
-                        {gruposIncidentes.length > 0 && (
-                            <span className="rounded-full bg-destructive px-1.5 text-[10px] font-black text-destructive-foreground">{gruposIncidentes.length}</span>
-                        )}
-                    </button>
-                </div>
+                <Pestanas
+                    value={tabPrincipal}
+                    onChange={setTabPrincipal}
+                    items={[
+                        { id: 'flujo', etiqueta: 'Entregas', icono: Landmark },
+                        { id: 'incidentes', etiqueta: 'Incidentes', icono: AlertCircle, contador: gruposIncidentes.length || undefined, contadorAlerta: true },
+                    ]}
+                />
             </div>
 
             {tabPrincipal === 'incidentes' ? (

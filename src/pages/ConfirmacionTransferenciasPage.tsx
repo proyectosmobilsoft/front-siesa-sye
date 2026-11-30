@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIntervaloVisible } from '@/hooks/usePaginaVisible'
 import { RefreshCw, Plus } from 'lucide-react'
 import { transferenciasConfirmacionApi, type ConfirmacionTransferencia, type EstadoTransferencia } from '@/api/transferenciasConfirmacion'
 import { usePermiso } from '@/hooks/usePermiso'
@@ -77,8 +78,11 @@ export function ConfirmacionTransferenciasPage() {
   useEffect(() => { const timer = setInterval(() => setAhora(Date.now()), 30_000); return () => clearInterval(timer) }, [])
   const rcTab = estado === 'RC_PENDIENTE'
   const abrirDetalle = (id: number) => { alarma?.verSolicitud(id); setDetalleId(id) }
-  const lista = useQuery({ queryKey: ['transferencias-confirmacion', 'lista', centro, estado, desde, hasta, searchDebounced, page], queryFn: () => transferenciasConfirmacionApi.listar({ estado: rcTab ? 'PENDIENTE' : estado, desde: desde || undefined, hasta: hasta || undefined, search: searchDebounced || undefined, page, pageSize: 20 }), refetchInterval: 8_000 })
-  const resumen = useQuery({ queryKey: ['transferencias-confirmacion', 'resumen', centro], queryFn: transferenciasConfirmacionApi.resumen, refetchInterval: 30_000 })
+  // Tiempo real solo con la página a la vista; al volver se pone al día al instante.
+  const intervaloLista = useIntervaloVisible(8_000, ['transferencias-confirmacion'])
+  const intervaloResumen = useIntervaloVisible(30_000)
+  const lista = useQuery({ queryKey: ['transferencias-confirmacion', 'lista', centro, estado, desde, hasta, searchDebounced, page], queryFn: () => transferenciasConfirmacionApi.listar({ estado: rcTab ? 'PENDIENTE' : estado, desde: desde || undefined, hasta: hasta || undefined, search: searchDebounced || undefined, page, pageSize: 20 }), refetchInterval: intervaloLista })
+  const resumen = useQuery({ queryKey: ['transferencias-confirmacion', 'resumen', centro], queryFn: transferenciasConfirmacionApi.resumen, refetchInterval: intervaloResumen })
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['transferencias-confirmacion'] })
   const saved = (message: string, keepOpen = false) => { setNuevo(false); if (!keepOpen) setDetalleId(null); setToast(message); refresh() }
   return <div className="space-y-4 p-4 sm:p-6">

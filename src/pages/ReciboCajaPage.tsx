@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Modal } from '@/components/ui/modal'
 import { cn } from '@/lib/utils'
+import { useSondeo } from '@/hooks/usePaginaVisible'
+import { Pestanas } from '@/components/ui/pestanas'
 import { apiClient } from '@/api/client'
 import { reciboCajaApi } from '@/api/reciboCaja'
 import { trasladoFondosApi } from '@/api/trasladoFondos'
@@ -211,13 +213,9 @@ export const ReciboCajaPage = () => {
     }
   }
 
-  // Tablero en tiempo real: refresca cada 30s mientras el tab Conductores esté abierto.
-  useEffect(() => {
-    if (tab !== 'conductores') return
-    fetchResumenConductores()
-    const interval = setInterval(fetchResumenConductores, 30000)
-    return () => clearInterval(interval)
-  }, [tab, fechaConductores])
+  // Tablero en tiempo real: cada 30 s mientras el tab Conductores esté a la vista (pausa si la página o el navegador
+  // están ocultos y se pone al día al volver); al cambiar la fecha consulta de inmediato.
+  useSondeo(fetchResumenConductores, 30_000, { habilitado: tab === 'conductores', clave: fechaConductores })
 
   const handleConsultarGeneral = async () => {
     setCargandoGeneral(true)
@@ -352,52 +350,21 @@ export const ReciboCajaPage = () => {
   const fechaFinalAplicada = fechaHasta || hoyLocalIso()
 
   return (
-    <div className={cn('nu mx-auto max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8 2xl:max-w-[1600px]', tab === 'nuevo' ? 'lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:p-4' : 'xl:[zoom:1.12] 2xl:[zoom:1.15]')}>
+    <div className={cn('nu w-full space-y-6 p-4 xl:[zoom:1.12] 2xl:[zoom:1.15]', tab === 'nuevo' && 'lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0')}>
       {/* ── Contenedor principal con Navegación por pestañas ── */}
       <div className={cn('space-y-6 nu-card', tab === 'nuevo' && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-0')}>
         {/* Barra de Pestañas estilo píldora */}
-        <div className={cn('flex flex-wrap items-center gap-3 px-4 pt-4', tab === 'nuevo' && 'lg:shrink-0 lg:px-3 lg:pt-2')}>
-          <div className="flex flex-wrap gap-1 nu-seg">
-            <button
-              onClick={() => setTab('conductores')}
-              className={cn(
-                'flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all',
-                tab === 'conductores'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-              )}
-            >
-              <User className="h-3.5 w-3.5" /> Conductores
-            </button>
-            <button
-              onClick={() => setTab('general')}
-              className={cn(
-                'flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all',
-                tab === 'general'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-              )}
-            >
-              <Landmark className="h-3.5 w-3.5" /> General
-            </button>
-            <button
-              onClick={() => setTab('recibos')}
-              className={cn(
-                'flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all',
-                tab === 'recibos'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-              )}
-            >
-              <FileText className="h-3.5 w-3.5" /> Recibos
-            </button>
-            {puedeHacerRc && <button
-              onClick={() => { setNuevoAbierto(true); setTab('nuevo') }}
-              className={cn('flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all', tab === 'nuevo' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:bg-card/50 hover:text-foreground')}
-            >
-              <Receipt className="h-3.5 w-3.5" /> Nuevo recibo
-            </button>}
-          </div>
+        <div className={cn('flex flex-wrap items-center gap-3 px-4 pt-4', tab === 'nuevo' && 'lg:shrink-0')}>
+          <Pestanas
+            value={tab}
+            onChange={(id) => { if (id === 'nuevo') setNuevoAbierto(true); setTab(id) }}
+            items={[
+              { id: 'conductores', etiqueta: 'Conductores', icono: User },
+              { id: 'general', etiqueta: 'General', icono: Landmark },
+              { id: 'recibos', etiqueta: 'Recibos', icono: FileText },
+              { id: 'nuevo', etiqueta: 'Nuevo recibo', icono: Receipt, oculta: !puedeHacerRc },
+            ]}
+          />
           {/* Indicadores clave, en la misma línea de las pestañas */}
           <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
             <div className="flex items-center gap-2 nu-card px-3.5 py-2">

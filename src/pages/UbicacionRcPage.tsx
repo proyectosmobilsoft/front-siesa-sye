@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useIntervaloVisible } from '@/hooks/usePaginaVisible'
 import { ChevronRight, MapPin, Search, Receipt, MapPinned } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { hoyLocalIso, useFechasLimite } from '@/hooks/useFechasLimite'
@@ -88,12 +89,13 @@ export const UbicacionRcPage = () => {
   const [paginaRecibos, setPaginaRecibos] = useState(1)
   const { data: limites } = useFechasLimite()
   const valido = !!co && !!rango.desde && !!rango.hasta && rango.desde <= rango.hasta
+  const intervaloUbicacion = useIntervaloVisible(30_000, ['logistica', 'ubicacion-rc'])
   const consulta = useQuery({
     queryKey: ['logistica', 'ubicacion-rc', rango.desde, rango.hasta, co],
     queryFn: () => logisticaApi.ubicacionRc({ fechaInicial: rango.desde, fechaFinal: rango.hasta, idCo: co }),
     enabled: valido,
-    // Tablero en vivo: los RC nuevos y su GPS aparecen solos (el API cachea 20 s)
-    refetchInterval: 30_000,
+    // Tablero en vivo: los RC nuevos y su GPS aparecen solos (el API cachea 20 s); pausado si no se está viendo
+    refetchInterval: intervaloUbicacion,
     refetchOnWindowFocus: true,
   })
   const cuadrantesQ = useCuadrantesLogistica(co)

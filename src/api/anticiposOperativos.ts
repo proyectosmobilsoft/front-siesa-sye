@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, Soporte, SoportesResponse } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -36,6 +36,16 @@ export const anticiposOperativosApi = {
     const response = await apiClient.get<{ success: boolean; data: Legalizacion[] }>(
       '/anticipos-operativos/legalizaciones', { params: estados?.length ? { estado: estados.join(',') } : undefined, silenciarAviso: true }
     )
+    return response.data.data
+  },
+
+  historialEgreso: async (id: number): Promise<HistorialEgreso[]> => {
+    const response = await apiClient.get<{ success: boolean; data: HistorialEgreso[] }>(`/anticipos-operativos/solicitudes/${id}/historial`, { silenciarAviso: true })
+    return response.data.data
+  },
+
+  trazabilidadEgreso: async (id: number): Promise<TrazabilidadDispersion[]> => {
+    const response = await apiClient.get<{ success: boolean; data: TrazabilidadDispersion[] }>(`/anticipos-operativos/solicitudes/${id}/trazabilidad`, { silenciarAviso: true })
     return response.data.data
   },
 

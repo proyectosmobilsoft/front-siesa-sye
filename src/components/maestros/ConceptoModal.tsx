@@ -17,6 +17,7 @@ export const ConceptoModal = ({ isOpen, onClose, concepto }: ConceptoModalProps)
     const [nombre, setNombre] = useState('')
     const [descripcion, setDescripcion] = useState('')
     const [estado, setEstado] = useState(1)
+    const [requiereSoporte, setRequiereSoporte] = useState(true)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -26,6 +27,7 @@ export const ConceptoModal = ({ isOpen, onClose, concepto }: ConceptoModalProps)
         setNombre(concepto?.nombre ?? '')
         setDescripcion(concepto?.descripcion ?? '')
         setEstado(concepto?.estado === false ? 0 : 1)
+        setRequiereSoporte(concepto?.requiere_soporte !== false)
         setError(null)
     }, [isOpen, concepto?.id])
 
@@ -43,6 +45,7 @@ export const ConceptoModal = ({ isOpen, onClose, concepto }: ConceptoModalProps)
                 nombre: nombre.trim(),
                 descripcion: descripcion.trim() || null,
                 estado: estado === 1,
+                requiere_soporte: requiereSoporte,
             }
 
             if (isEditing && concepto?.id != null) {
@@ -107,6 +110,18 @@ export const ConceptoModal = ({ isOpen, onClose, concepto }: ConceptoModalProps)
                         autoComplete="off"
                     />
                 </div>
+
+                <label className="flex cursor-pointer select-none items-center gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 transition-colors hover:bg-muted/50">
+                    <input
+                        type="checkbox"
+                        checked={requiereSoporte}
+                        onChange={(e) => setRequiereSoporte(e.target.checked)}
+                        className="h-4 w-4 cursor-pointer rounded accent-primary"
+                    />
+                    <span className="text-sm font-medium text-foreground">
+                        Exige foto de soporte al legalizar
+                    </span>
+                </label>
 
                 <div className="flex justify-end gap-3 pt-4 border-t">
                     <Button

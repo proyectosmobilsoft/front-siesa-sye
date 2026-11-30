@@ -95,9 +95,9 @@ export const MaestroConceptosPage = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="flex h-full min-h-0 flex-col gap-4 p-6"
+            className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-6 pt-0 sm:pt-0"
         >
-            <div className="flex shrink-0 flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex w-full items-center gap-3 sm:w-auto">
                     <div className="relative flex-1 sm:w-64">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -132,6 +132,7 @@ export const MaestroConceptosPage = () => {
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Código</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nombre</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descripción</th>
+                            <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Foto obligatoria</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</th>
                             <th className="h-11 px-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Acciones</th>
                         </tr>
@@ -139,7 +140,7 @@ export const MaestroConceptosPage = () => {
                     <tbody>
                         {loading ? (
                             <tr>
-                                <td colSpan={5} className="h-32 text-center">
+                                <td colSpan={6} className="h-32 text-center">
                                     <div className="flex items-center justify-center gap-2 text-muted-foreground">
                                         <Loader2 className="h-5 w-5 animate-spin" />
                                         Cargando conceptos...
@@ -152,6 +153,17 @@ export const MaestroConceptosPage = () => {
                                     <td className="py-3.5 px-4 font-mono text-sm font-semibold text-primary">{c.id}</td>
                                     <td className="py-3.5 px-4">{c.nombre}</td>
                                     <td className="py-3.5 px-4 text-muted-foreground">{c.descripcion || '—'}</td>
+                                    <td className="py-3.5 px-4">
+                                        <span
+                                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                                c.requiere_soporte !== false
+                                                    ? badgeClass('blue')
+                                                    : 'bg-muted text-muted-foreground'
+                                            }`}
+                                        >
+                                            {c.requiere_soporte !== false ? 'Sí' : 'No'}
+                                        </span>
+                                    </td>
                                     <td className="py-3.5 px-4">
                                         <span
                                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass(c.estado ? 'green' : 'red')}`}
@@ -190,7 +202,7 @@ export const MaestroConceptosPage = () => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan={5} className="h-24 text-center text-muted-foreground">
+                                <td colSpan={6} className="h-24 text-center text-muted-foreground">
                                     No se encontraron conceptos.
                                 </td>
                             </tr>

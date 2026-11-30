@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { X, ChevronRight, LogOut } from 'lucide-react'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
@@ -10,6 +10,7 @@ import { NavItem, registrarPaginasExtra } from '@/config/navigation'
 import { useMenuArmado } from '@/hooks/useMenuArmado'
 import { useAlarmaTransferencias } from '@/components/transferencias/alarmaContext'
 import { ticketsApi } from '@/api/tickets'
+import { useSondeo } from '@/hooks/usePaginaVisible'
 import { PERMISOS } from '@/config/permisos'
 
 const rutaTransferencias = '/tesoreria/confirmacion-transferencias'
@@ -24,15 +25,18 @@ export const Sidebar = () => {
     const alarma = useAlarmaTransferencias()
     const puedeVerTickets = hasPermiso(PERMISOS.APROBADOR_TICKETS)
     const [pendientesTickets, setPendientesTickets] = useState(0)
+    const actualizarTickets = useCallback(
+        () => ticketsApi.resumen().then((r) => setPendientesTickets(r.pendientes ?? 0)).catch(() => {}),
+        [],
+    )
+    // Globo de tickets: cada 30 s solo con el navegador a la vista; al volver se pone al día al instante.
+    useSondeo(actualizarTickets, 30_000, { habilitado: puedeVerTickets })
     useEffect(() => {
         if (!puedeVerTickets) { setPendientesTickets(0); return }
-        let activo = true
-        const actualizar = () => { ticketsApi.resumen().then(resumen => { if (activo) setPendientesTickets(resumen.pendientes ?? 0) }).catch(() => {}) }
-        actualizar()
-        const timer = window.setInterval(actualizar, 30_000)
-        window.addEventListener('tickets:actualizar', actualizar)
-        return () => { activo = false; window.clearInterval(timer); window.removeEventListener('tickets:actualizar', actualizar) }
-    }, [puedeVerTickets])
+        // Aviso inmediato cuando otra pantalla crea o cambia un ticket.
+        window.addEventListener('tickets:actualizar', actualizarTickets)
+        return () => window.removeEventListener('tickets:actualizar', actualizarTickets)
+    }, [puedeVerTickets, actualizarTickets])
     // Acordeón: un solo grupo abierto a la vez. Ahora que TODAS las rutas
     // cuelgan de un grupo, permitir varios abiertos hacía crecer el menú hasta
     // necesitar scroll a medida que el usuario navegaba entre secciones.

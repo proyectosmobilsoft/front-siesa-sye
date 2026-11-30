@@ -48,6 +48,7 @@ export const PERMISOS = {
   CONFIGURACION:          'VER_CONFIGURACION',
   AYUDA:                  'VER_AYUDA',
   INTERFAZ_CONTABLE:      'VER_INTERFAZ_CONTABLE',
+  EGRESOS_FIJOS:          'VER_EGRESOS_FIJOS',
   PROPUESTA:              'VER_PROPUESTA',                      // Propuesta comercial (no la ven cajeras ni operativos)
 
   // ─── Acciones sobre anticipos ───
@@ -144,6 +145,9 @@ export const PERMISOS = {
   CREAR_INTERFAZ_CONTABLE:    'CREAR_INTERFAZ_CONTABLE',
   EDITAR_INTERFAZ_CONTABLE:   'EDITAR_INTERFAZ_CONTABLE',
   ELIMINAR_INTERFAZ_CONTABLE: 'ELIMINAR_INTERFAZ_CONTABLE',
+
+  // ─── Egresos Fijos ───
+  EDITAR_EGRESOS_FIJOS:       'EDITAR_EGRESOS_FIJOS',
 } as const
 
 export type PermisoCodigo = typeof PERMISOS[keyof typeof PERMISOS]

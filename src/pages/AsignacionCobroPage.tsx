@@ -6,7 +6,7 @@ import { FechaInput } from '@/components/ui/fecha-input'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Modal } from '@/components/ui/modal'
-import { cn } from '@/lib/utils'
+import { Pestanas } from '@/components/ui/pestanas'
 import { formatters } from '@/utils/formatters'
 import { apiClient } from '@/api/client'
 import { Client, ClientsResponse } from '@/api/types'
@@ -290,32 +290,20 @@ export const AsignacionCobroPage = () => {
     const totalTableroCarga = tableroVisible.reduce((a, r) => a + (r.kg_pendiente ?? 0), 0)
 
     return (
-        <div className="nu mx-auto max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8 2xl:max-w-[1600px] xl:[zoom:1.12] 2xl:[zoom:1.15]">
+        <div className="nu w-full space-y-6 p-4 xl:[zoom:1.12] 2xl:[zoom:1.15]">
             {/* Contenedor principal idéntico a Recibo de Caja y Egreso */}
             <div className="space-y-6 nu-card">
                 {/* Barra de pestañas estilo píldora */}
                 <div className="flex flex-wrap items-center gap-3 px-4 pt-4">
-                    <div className="flex flex-wrap gap-1 nu-seg">
-                        {([
-                            ['cliente', 'Por cliente', User],
-                            ['pendientes', 'Facturas pendientes', FileText],
-                            ...(puedeVerTablero ? ([['entregadas', 'Entregadas sin RC', PackageCheck]] as const) : []),
-                        ] as const).map(([id, etiqueta, Icono]) => (
-                            <button
-                                key={id}
-                                type="button"
-                                onClick={() => setTabActiva(id)}
-                                className={cn(
-                                    'flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all',
-                                    tabActiva === id
-                                        ? 'bg-card text-foreground shadow-xs'
-                                        : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-                                )}
-                            >
-                                <Icono className="h-3.5 w-3.5" /> {etiqueta}
-                            </button>
-                        ))}
-                    </div>
+                    <Pestanas
+                        value={tabActiva}
+                        onChange={setTabActiva}
+                        items={[
+                            { id: 'cliente', etiqueta: 'Por cliente', icono: User },
+                            { id: 'pendientes', etiqueta: 'Facturas pendientes', icono: FileText },
+                            { id: 'entregadas', etiqueta: 'Entregadas sin RC', icono: PackageCheck, oculta: !puedeVerTablero },
+                        ]}
+                    />
 
                     {puedeVerTablero && (
                         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">

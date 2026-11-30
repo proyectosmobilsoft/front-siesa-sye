@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { usePermiso } from '@/hooks/usePermiso'
 import { cn } from '@/lib/utils'
+import { Pestanas } from '@/components/ui/pestanas'
 import { aviso } from '@/store/avisosStore'
 import { formatters } from '@/utils/formatters'
 
@@ -106,22 +107,11 @@ export const LegalizacionesTab = () => {
     return (
         <div className="space-y-4 p-4">
             <div className="flex flex-wrap items-center gap-2">
-                <div className="flex flex-wrap gap-1 nu-seg">
-                    {FILTROS.map(([id, etiqueta]) => (
-                        <button
-                            key={id}
-                            type="button"
-                            onClick={() => setFiltro(id)}
-                            className={cn(
-                                'flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all',
-                                filtro === id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:bg-card/50 hover:text-foreground'
-                            )}
-                        >
-                            {etiqueta}
-                            <span className="rounded-full bg-muted px-1.5 font-mono text-[10px]">{conteo[id] ?? 0}</span>
-                        </button>
-                    ))}
-                </div>
+                <Pestanas
+                    value={filtro}
+                    onChange={setFiltro}
+                    items={FILTROS.map(([id, etiqueta]) => ({ id, etiqueta, contador: conteo[id] ?? 0 }))}
+                />
                 <Button variant="ghost" size="sm" className="ml-auto" onClick={() => lista.refetch()} disabled={lista.isFetching}>
                     <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', lista.isFetching && 'animate-spin')} />Actualizar
                 </Button>
@@ -200,7 +190,15 @@ export const LegalizacionesTab = () => {
                                                 <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{formatters.dateOnly(g.created_at)}</td>
                                                 <td className="px-3 py-2 text-right font-mono">{formatters.currency(g.valor)}</td>
                                                 <td className="px-3 py-2 text-center">
-                                                    {g.ruta_foto ? <button type="button" onClick={() => setFoto(fotoUrl(g.ruta_foto!))} className="text-primary hover:underline"><ImagenIcono className="inline h-4 w-4" /></button> : '—'}
+                                                    {g.ruta_foto ? (
+                                                        <button type="button" onClick={() => setFoto(fotoUrl(g.ruta_foto!))} className="text-primary hover:underline">
+                                                            <ImagenIcono className="inline h-4 w-4" />
+                                                        </button>
+                                                    ) : g.es_fijo ? (
+                                                        <span className="detail-badge detail-badge--info">Fijo</span>
+                                                    ) : (
+                                                        '—'
+                                                    )}
                                                 </td>
                                             </tr>
                                         ))

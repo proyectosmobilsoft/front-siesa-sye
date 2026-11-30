@@ -562,6 +562,7 @@ export interface EgresoDispersable {
   numero_anticipo: string
   motivo_general: string | null
   desembolso_docto: string
+  estado: string
   solicitante: string | null
   valor_total: number
   dispersado: number
@@ -621,7 +622,36 @@ export interface LegalizacionGasto {
   valor: number
   ruta_foto: string | null
   placa: string | null
+  es_fijo?: boolean
   created_at: string
+}
+
+/** Un paso del historial del egreso (para la línea de tiempo). */
+export interface HistorialEgreso {
+  id: number
+  movimiento: string
+  estado_anterior: string | null
+  estado_nuevo: string | null
+  observacion: string | null
+  usuario_id: number | null
+  usuario_nombre: string | null
+  created_at: string
+}
+
+/** En qué se gastó un egreso: una fila por persona a la que se le dispersó, con sus gastos. */
+export interface TrazabilidadDispersion {
+  id: number
+  usuario_id: number
+  conductor: string
+  placa: string | null
+  valor: number
+  estado: string
+  created_at: string
+  total_gastos: number
+  saldo: number
+  plc_traslado: string | null
+  plc_legalizacion: string | null
+  gastos: Omit<LegalizacionGasto, 'placa'>[]
 }
 
 export interface LegalizacionResultado {

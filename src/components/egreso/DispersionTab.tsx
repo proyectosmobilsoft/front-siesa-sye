@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Check, Edit2, Hash, Loader2, Plus, Send, Trash2, Truck, Users, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, Edit2, Hash, ListChecks, Loader2, Plus, Send, Trash2, Truck, Users, X } from 'lucide-react'
+import { TrazabilidadEgreso } from './TrazabilidadEgreso'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import type { DispersionItemPayload } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import { FechaInput } from '@/components/ui/fecha-input'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { Pestanas } from '@/components/ui/pestanas'
 import { aviso } from '@/store/avisosStore'
 import { formatters } from '@/utils/formatters'
 
@@ -75,12 +77,19 @@ export const DispersionTab = () => {
     const [enviando, setEnviando] = useState(false)
 
     const egreso = egresos.data?.find((e) => String(e.id) === egresoId)
-    const hechas = useQuery({
-        queryKey: ['anticipos-operativos', 'dispersion', 'hechas', egresoId],
-        queryFn: () => anticiposOperativosApi.dispersionesDelEgreso(Number(egresoId)),
-        enabled: Boolean(egresoId),
-        staleTime: 15 * 1000,
-    })
+    // Tablero de dispersiones hechas: egresos con algo ya repartido; el elegido arriba se abre solo.
+    const [tableroAbiertos, setTableroAbiertos] = useState<Set<number>>(new Set())
+    const conDispersiones = useMemo(() => (egresos.data ?? []).filter((e) => e.dispersado > 0), [egresos.data])
+    const tableroAbierto = (id: number) => tableroAbiertos.has(id) || String(id) === egresoId
+    const alternarTablero = (id: number) =>
+        setTableroAbiertos((prev) => {
+            const s = new Set(prev)
+            if (tableroAbierto(id)) {
+                s.delete(id)
+                if (String(id) === egresoId) setEgresoId('')
+            } else s.add(id)
+            return s
+        })
     const total = useMemo(() => filas.reduce((s, f) => s + (Number(f.valor) || 0), 0), [filas])
     const restante = (egreso?.disponible ?? 0) - total
 
@@ -201,25 +210,21 @@ export const DispersionTab = () => {
                 <section className="nu-card space-y-4 p-5">
                     <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-bold text-foreground">Anticipo</h2>
-                        <div className="flex gap-1 nu-seg !h-9 !p-1">
-                            <button type="button" className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-foreground shadow-xs">
-                                Transporte
-                            </button>
-                            <button
-                                type="button"
-                                disabled
-                                title="Aún no disponible"
-                                className="cursor-not-allowed rounded-full px-3 py-1 text-xs font-semibold text-muted-foreground opacity-60"
-                            >
-                                Mantenimiento
-                            </button>
-                        </div>
+                        <Pestanas
+                            tamano="sm"
+                            value="TRANSPORTE"
+                            onChange={() => {}}
+                            items={[
+                                { id: 'TRANSPORTE', etiqueta: 'Transporte' },
+                                { id: 'MANTENIMIENTO', etiqueta: 'Mantenimiento', deshabilitada: true, titulo: 'Aún no disponible' },
+                            ]}
+                        />
                     </div>
 
                     <Campo etiqueta="Egreso a dispersar">
                         <Select value={egresoId} onChange={(e) => { setEgresoId(e.target.value); setError(null) }}>
                             <option value="">Selecciona…</option>
-                            {egresos.data?.map((e) => (
+                            {egresos.data?.filter((e) => e.estado === 'DESEMBOLSADO').map((e) => (
                                 <option key={e.id} value={e.id} disabled={e.disponible <= 0}>
                                     {e.desembolso_docto} · {e.numero_anticipo} · {e.solicitante} · disp. {formatters.currency(e.disponible)}
                                 </option>
@@ -488,6 +493,61 @@ export const DispersionTab = () => {
                     </div>
                 </div>
             </div>
+
+            {/* ── Tablero: dispersiones ya hechas y en qué va cada una ── */}
+            <section className="nu-card overflow-hidden lg:col-span-12">
+                <div className="flex items-center gap-2 border-b px-4 py-3.5">
+                    <ListChecks className="h-4 w-4 text-primary" />
+                    <div>
+                        <h2 className="text-sm font-bold text-foreground">Dispersiones hechas ({conDispersiones.length})</h2>
+                        <p className="text-xs text-muted-foreground">A quién se le repartió cada egreso y en qué lo ha gastado</p>
+                    </div>
+                </div>
+                {conDispersiones.length === 0 ? (
+                    <p className="px-4 py-10 text-center text-xs text-muted-foreground">Todavía no hay egresos dispersados.</p>
+                ) : (
+                    <div className="divide-y divide-border/50">
+                        {conDispersiones.map((e) => {
+                            const abierto = tableroAbierto(e.id)
+                            const pct = e.valor_total > 0 ? Math.min(100, Math.round((e.dispersado / e.valor_total) * 100)) : 0
+                            return (
+                                <div key={e.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => alternarTablero(e.id)}
+                                        className={cn('flex w-full items-center gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-muted/30', abierto && 'bg-primary/5')}
+                                        aria-expanded={abierto}
+                                    >
+                                        <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', abierto && 'rotate-90')} />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="flex items-center gap-1 font-mono font-bold text-primary">
+                                                <Hash className="h-3 w-3" />{e.desembolso_docto}
+                                                <span className="font-normal text-muted-foreground">· {e.numero_anticipo}</span>
+                                            </span>
+                                            <span className="block truncate text-[11px] text-muted-foreground">{e.motivo_general || e.solicitante}</span>
+                                        </span>
+                                        <span className="hidden w-40 sm:block">
+                                            <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+                                                <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                                            </span>
+                                            <span className="mt-1 block text-[10px] text-muted-foreground">{pct}% repartido</span>
+                                        </span>
+                                        <span className="text-right">
+                                            <span className="block font-mono font-semibold text-foreground">{formatters.currency(e.dispersado)}</span>
+                                            <span className="block font-mono text-[10px] text-muted-foreground">de {formatters.currency(e.valor_total)}</span>
+                                        </span>
+                                    </button>
+                                    {abierto && (
+                                        <div className="bg-muted/10 px-4 py-3 pl-11">
+                                            <TrazabilidadEgreso solicitudId={e.id} valorDesembolsado={e.valor_total} />
+                                        </div>
+                                    )}
+                                </div>
+                            )
+                        })}
+                    </div>
+                )}
+            </section>
         </div>
     )
 }

@@ -6,6 +6,7 @@ export interface Concepto {
     nombre: string
     descripcion?: string | null
     estado: boolean
+    requiere_soporte: boolean
     created_at?: string
     updated_at?: string | null
 }
@@ -21,6 +22,7 @@ export interface CrearConceptoDto {
     nombre: string
     descripcion?: string | null
     estado: boolean
+    requiere_soporte: boolean
 }
 
 /** Body actualizar concepto */
