@@ -298,6 +298,11 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
       void queryClient.invalidateQueries({ queryKey: ['transferencias-confirmacion'] })
     } catch (e) { setError(errorMensaje(e)) } finally { setEnviando(false) }
   }
+  // Transferencia sin aprobar: el botón principal pasa a «Enviar transferencia a aprobación» (pide el soporte) en vez de dejar al usuario trabado.
+  const modoEnvio = requiereConfirmacion && !disponibles.isFetching && !disponibles.isError && totalConfirmado < totalTransferencia - 1
+  const faltantesResumen = modoEnvio
+    ? [...faltantes.filter(f => f !== 'Transferencia sin confirmación aprobada'), ...(soportesEnvio.length ? [] : ['Adjunta el soporte de la transferencia (en la sección Pago)'])]
+    : faltantes
   const guardar = async () => {
     if (faltantes.length) { setError(`Completa: ${faltantes.join(', ')}`); return }
     if (!cliente || !asociado || guardando || verificando) return
@@ -385,13 +390,12 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
               <span className="text-right font-semibold tabular-nums">{formatters.currency(Number(row.valor) || 0)}</span>
             </label>)}</div>
             <p className={`mt-2 text-right text-xs tabular-nums ${totalConfirmado < totalTransferencia - 1 ? 'text-destructive' : 'text-foreground'}`}>Seleccionado {formatters.currency(totalConfirmado)} / Transferencia {formatters.currency(totalTransferencia)}</p>
-            {totalConfirmado < totalTransferencia - 1 && <div className="mt-2 space-y-2 rounded-lg border border-dashed border-border p-2">
-              <h4 className="text-xs font-semibold">¿La transferencia aún no está aprobada? Envíala desde aquí</h4>
-              <p className="text-xs text-muted-foreground">Adjunta el soporte y mándala a aprobación, igual que el conductor. Cuando la aprueben, el recibo se crea solo con estos datos.</p>
+            {totalConfirmado < totalTransferencia - 1 && <div className="mt-2 space-y-2 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 p-2">
+              <h4 className="text-xs font-semibold">Paso para esta transferencia: adjunta el soporte y envíala a aprobación</h4>
+              <p className="text-xs text-muted-foreground">Adjunta el soporte aquí y pulsa el botón rojo «Enviar transferencia a aprobación». Cuando la aprueben, el recibo se crea solo con estos datos.</p>
               <ZonaSoportes archivos={soportesEnvio} disabled={enviando} ayuda="1 a 10 soportes; JPG, PNG, WEBP o PDF; máximo 10 MB cada uno."
                 onAgregar={nuevos => { const mensaje = validarSoportes(nuevos, soportesEnvio.length); if (mensaje) { setError(mensaje); return } setError(''); setSoportesEnvio(prev => [...prev, ...nuevos]) }}
                 onQuitar={i => setSoportesEnvio(prev => prev.filter((_, index) => index !== i))} />
-              <Button size="sm" disabled={enviando || guardando || !soportesEnvio.length} onClick={() => void enviarAprobacion()}>{enviando ? 'Enviando…' : 'Enviar a aprobación'}</Button>
             </div>}
           </div>}
         </Card>
@@ -411,7 +415,10 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
         </Card>
         </div>
       </fieldset>
-      <ResumenRecibo totales={totales} faltantes={faltantes} guardando={guardando} verificando={verificando} error={error} onDismissError={() => setError('')} onSave={() => void guardar()} />
+      <ResumenRecibo totales={totales} faltantes={faltantesResumen} guardando={guardando || enviando} verificando={verificando} error={error} onDismissError={() => setError('')}
+        onSave={() => void (modoEnvio ? enviarAprobacion() : guardar())}
+        etiqueta={modoEnvio ? 'Enviar transferencia a aprobación' : 'Crear recibo'}
+        nota={modoEnvio ? 'Esta transferencia aún no está aprobada. Adjunta el soporte y envíala: cuando la aprueben, el recibo se crea solo con estos datos.' : undefined} />
     </div>
   </div>
 }
