@@ -1320,10 +1320,15 @@ export const TesoreriaEntregaRecaudoPage = () => {
         }
         return Array.from(mapa.entries())
     }, [movimientosPeriodo])
+    // El conductor entrega al día siguiente (o después) lo que cobró con RC de días anteriores: si solo se miraran los RC
+    // del periodo filtrado, esa entrega saldría "sin respaldo" (falso incidente) y el recaudo vigente quedaría corto.
+    // Por eso los RC se buscan desde unos días antes del inicio del filtro; las entregas siguen siendo las del periodo.
+    const DIAS_ATRAS_RC = 3
+    const desdeRc = rango?.fechaInicial ? (() => { const d = new Date(`${rango.fechaInicial}T12:00:00`); d.setDate(d.getDate() - DIAS_ATRAS_RC); return d.toLocaleDateString('sv-SE') })() : undefined
     const recibosPorConductorQueries = useQueries({
         queries: conductoresSiesa.map(([conductorId, siesaNombre]) => ({
-            queryKey: ['recibo-caja', 'tablero-conductor', conductorId, siesaNombre, rango?.fechaInicial, rango?.fechaFinal],
-            queryFn: () => reciboCajaApi.getPorUsuario(siesaNombre, { fechaInicial: rango?.fechaInicial, fechaFinal: rango?.fechaFinal, tipo: 'RC' }),
+            queryKey: ['recibo-caja', 'tablero-conductor', conductorId, siesaNombre, desdeRc, rango?.fechaFinal],
+            queryFn: () => reciboCajaApi.getPorUsuario(siesaNombre, { fechaInicial: desdeRc, fechaFinal: rango?.fechaFinal, tipo: 'RC' }),
             enabled: !!siesaNombre,
             staleTime: 30 * 1000,
             retry: 1,
