@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CondicionPagoChip } from '@/components/asignacionCobro/CondicionPagoChip'
 import { ChevronLeft, ChevronRight, FileText, Hash, Search, RefreshCw, Receipt, Landmark, User, Wallet, Printer, FileSpreadsheet, FolderOpen, Building2, Layers, Truck } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -161,8 +162,11 @@ export const ReciboCajaPage = () => {
   const responsableNombre = sesion?.nombre_completo || sesion?.usuario || 'Usuario Autenticado'
   const responsableCedula = sesion?.id ? String(sesion.id) : '—'
 
-  const [tab, setTab] = useState<'general' | 'conductores' | 'recibos' | 'nuevo'>('conductores')
-  const [nuevoAbierto, setNuevoAbierto] = useState(false)
+  // /tesoreria/recibo-caja?nuevo=1&nit=… (desde una transferencia aprobada): abre «Nuevo recibo» con el cliente puesto.
+  const [parametrosUrl] = useSearchParams()
+  const abrirNuevo = parametrosUrl.get('nuevo') === '1' && puedeHacerRc
+  const [tab, setTab] = useState<'general' | 'conductores' | 'recibos' | 'nuevo'>(abrirNuevo ? 'nuevo' : 'conductores')
+  const [nuevoAbierto, setNuevoAbierto] = useState(abrirNuevo)
 
   // Filtros de fecha General
   const [fechaDesde, setFechaDesde] = useState(hoyISO())
@@ -513,7 +517,7 @@ export const ReciboCajaPage = () => {
         )}
 
         {/* ── PESTAÑA: RECIBOS ── */}
-        {puedeHacerRc && nuevoAbierto && <div className={tab === 'nuevo' ? 'lg:min-h-0 lg:flex-1' : 'hidden'}><NuevoReciboTab onCreated={() => { void fetchResumenConductores(); if (consultado) void handleConsultarGeneral(); void fetchRecibos(1) }} /></div>}
+        {puedeHacerRc && nuevoAbierto && <div className={tab === 'nuevo' ? 'lg:min-h-0 lg:flex-1' : 'hidden'}><NuevoReciboTab nitInicial={abrirNuevo ? parametrosUrl.get('nit') ?? undefined : undefined} onCreated={() => { void fetchResumenConductores(); if (consultado) void handleConsultarGeneral(); void fetchRecibos(1) }} /></div>}
         {tab === 'recibos' && (
           <div className="p-4 sm:p-6">
             <History

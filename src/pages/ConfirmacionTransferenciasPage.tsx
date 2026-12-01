@@ -19,7 +19,7 @@ import { useAlarmaTransferencias } from '@/components/transferencias/alarmaConte
 type Tab = EstadoTransferencia | 'TODAS' | 'RC_PENDIENTE'
 const tabs: { label: string; estado: Tab }[] = [
   { label: 'Autorizar transferencias', estado: 'RC_PENDIENTE' },
-  { label: 'Pendientes', estado: 'PENDIENTE' }, { label: 'Aprobadas', estado: 'APROBADA' },
+  { label: 'Pendientes', estado: 'PENDIENTE' }, { label: 'Aprobadas · falta el RC', estado: 'APROBADA' },
   { label: 'Usadas en RC', estado: 'USADA' }, { label: 'Rechazadas', estado: 'RECHAZADA' }, { label: 'Todas', estado: 'TODAS' },
 ]
 const colores: Record<EstadoTransferencia, string> = {
@@ -35,13 +35,20 @@ const Cuenta = ({ row }: { row: ConfirmacionTransferencia }) => row.tipo === 'SA
   : row.cuenta_nombre
   ? <span>{row.cuenta_nombre}<span className="block text-xs text-muted-foreground">Cód. {row.id_cta_bancaria}</span></span>
   : <span>{row.id_cta_bancaria}</span>
+/** Aprobada pero aún sin RC: cuánto lleva esperando, en ámbar desde el día siguiente para que no se olvide. */
+function SinRc({ row }: { row: ConfirmacionTransferencia }) {
+  const horas = row.revisado_at ? Math.max(0, (Date.now() - new Date(row.revisado_at).getTime()) / 3_600_000) : 0
+  const lleva = horas < 1 ? 'hace menos de 1 h' : horas < 24 ? `hace ${Math.floor(horas)} h` : `hace ${Math.floor(horas / 24)} día(s)`
+  return <span className={horas >= 24 ? 'font-semibold text-amber-600 dark:text-amber-400' : 'text-muted-foreground'} title="Aprobada: falta hacer el recibo de caja con esta transferencia">Sin RC · {lleva}</span>
+}
 /** En qué RC se usó la aprobación (varias aprobaciones pueden terminar en un mismo RC). */
 function RcCelda({ row }: { row: ConfirmacionTransferencia }) {
   const varias = (row.rc_transferencias ?? 0) > 1
   return <>
     {row.rc_numero ? <span className="font-semibold">RC {row.rc_numero}</span>
       : row.estado === 'USADA' ? <span className="text-muted-foreground" title="Se usó en un RC, pero el número no se guardó">RC sin registrar</span>
-      : row.tiene_payload && row.estado === 'APROBADA' ? <span className="text-muted-foreground">RC pendiente</span> : <span className="text-muted-foreground">—</span>}
+      : row.tiene_payload && row.estado === 'APROBADA' ? <span className="text-muted-foreground">RC pendiente</span>
+      : row.estado === 'APROBADA' ? <SinRc row={row} /> : <span className="text-muted-foreground">—</span>}
     {varias && <span className="block text-muted-foreground">{row.rc_transferencias} aprobaciones en este RC</span>}
     {(row.otras_del_recaudo ?? 0) > 0 && !varias && <span className="block text-primary" title="Abre el detalle para ver todas las transferencias del recaudo">+{row.otras_del_recaudo} del mismo recaudo</span>}
     {row.rc_creado_at && <span className="block text-muted-foreground">{formatters.dateTime(row.rc_creado_at)} · {duracion(row.segundos_espera)}</span>}

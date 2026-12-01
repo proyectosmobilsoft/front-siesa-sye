@@ -45,7 +45,7 @@ const pagoVacio = (codigo: PagoRC['codigo'] = 'EFE'): PagoRC => ({ id: crypto.ra
 const section = 'p-3'
 const title = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground'
 
-export function NuevoReciboTab({ onCreated }: { onCreated: () => void }) {
+export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => void; nitInicial?: string }) {
   const queryClient = useQueryClient()
   const sesion = useAuthStore(s => s.sesion)
   const centroOperacionActivo = useAuthStore(s => s.centroOperacionActivo)
@@ -125,6 +125,18 @@ export function NuevoReciboTab({ onCreated }: { onCreated: () => void }) {
     } catch (e) { if (version === facturasVersion.current) setError(errorMensaje(e)) }
     finally { if (version === facturasVersion.current) setCargandoFacturas(false) }
   }
+  // Venimos de una transferencia aprobada: se busca el cliente por su NIT y, si aparece, queda elegido.
+  const nitPrecargado = useRef(nitInicial ?? '')
+  useEffect(() => { if (nitPrecargado.current) setBusqueda(nitPrecargado.current) }, [])
+  useEffect(() => {
+    const nit = nitPrecargado.current
+    if (!nit || cliente || !clientes.data?.length) return
+    const solo = (v: unknown) => String(v ?? '').replace(/\D/g, '')
+    const exacto = clientes.data.find(c => solo(c.f9740_nit) === solo(nit)) ?? (clientes.data.length === 1 ? clientes.data[0] : undefined)
+    if (!exacto) return
+    nitPrecargado.current = ''
+    elegirClienteRef.current(exacto)
+  }, [clientes.data, cliente])
   const limpiarCliente = () => {
     cambio(); facturasVersion.current++; descuentoVersion.current++
     setCliente(null); setFacturas([]); setDescuentos({}); setDescuentosManuales({})
@@ -133,10 +145,12 @@ export function NuevoReciboTab({ onCreated }: { onCreated: () => void }) {
     setCo(coInicial(centroOperacionActivo)); setEncabezadoManual(false)
     setSeleccionManual(null)
   }
+  const elegirClienteRef = useRef<(c: Client) => void>(() => {})
   const elegirCliente = (c: Client) => {
     limpiarCliente(); setCliente(c); setObservacion(`Recaudo ${c.f9740_razon_social || c.f9740_nombre}`)
     void cargarFacturas(c.f9740_id, 1)
   }
+  elegirClienteRef.current = elegirCliente
   const actualizarFactura = (rowid: number, valor: number, seleccionada: boolean) => {
     cambio()
     setFacturas(prev => prev.map(f => f.rowid === rowid ? { ...f, valor: seleccionada ? valor : 0, seleccionada } : f))

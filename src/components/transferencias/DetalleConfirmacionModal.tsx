@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { transferenciasConfirmacionApi, type DetalleConfirmacion, type TransferenciaDelRecaudo } from '@/api/transferenciasConfirmacion'
 import { usePermiso } from '@/hooks/usePermiso'
 import { Modal } from '@/components/ui/modal'
-import { Trash2 } from 'lucide-react'
+import { Receipt, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatters } from '@/utils/formatters'
@@ -18,6 +19,7 @@ const errorMensaje = (error: unknown) => (error as { response?: { data?: { messa
 type Accion = 'aprobar' | 'rechazar' | 'anular' | 'reintentar' | null
 export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number; onClose: () => void; onSaved: (message: string, keepOpen?: boolean) => void }) {
   const { puede, P, sesion } = usePermiso()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [accion, setAccion] = useState<Accion>(null)
   const [valor, setValor] = useState('')
@@ -128,6 +130,10 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
         {row.rc_error && <p role="alert" className="text-destructive">Error al crear RC: {row.rc_error}</p>}
         {row.usado_at && !row.rc_creado_at && <p>Usado en RC {row.rc_numero || '—'} el {formatters.dateTime(row.usado_at)}</p>}
       </div>
+      {row.estado === 'APROBADA' && !row.tiene_payload && !esSaldo && puede(P.CREAR_RECIBO_CAJA) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+        <p className="min-w-0 flex-1 text-sm">Esta transferencia está aprobada y todavía no tiene recibo de caja.</p>
+        <Button size="sm" className="gap-1.5" onClick={() => { onClose(); navigate(`/tesoreria/recibo-caja?nuevo=1&nit=${encodeURIComponent(String(row.nit ?? ''))}`) }}><Receipt className="h-4 w-4" /> Hacer recibo de caja</Button>
+      </div>}
       {row.estado === 'PENDIENTE' && !esSaldo && <div className="space-y-2">
         <h3 className="font-semibold">Agregar soportes</h3>
         <ZonaSoportes archivos={files} disabled={saving} ayuda={`Se permiten hasta ${Math.max(0, 10 - row.soportes.length)} más (máximo 10 en total).`}
