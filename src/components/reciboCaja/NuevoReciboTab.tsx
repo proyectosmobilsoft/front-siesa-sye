@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { reciboCajaApi } from '@/api/reciboCaja'
 import { transferenciasConfirmacionApi } from '@/api/transferenciasConfirmacion'
+import { ZonaSoportes } from '@/components/transferencias/ZonaSoportes'
+import { validarSoportes } from '@/components/transferencias/soportes'
 import { Link } from 'react-router-dom'
 import { maestroCuentasBancariasApi } from '@/api/maestroCuentasBancarias'
 import type { Client, ClientsResponse } from '@/api/types'
@@ -67,6 +69,9 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
   const [encabezadoManual, setEncabezadoManual] = useState(false)
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
+  // Transferencia sin aprobar todavía: la cajera adjunta el soporte y la manda a aprobación como lo hace el conductor.
+  const [soportesEnvio, setSoportesEnvio] = useState<File[]>([])
+  const [enviando, setEnviando] = useState(false)
   // Lo que dejó el último RC en la caja, para ofrecer el traslado de fondos (reset() limpia el formulario)
   const [fondos, setFondos] = useState<FondosDelRC | null>(null)
   const [trasladando, setTrasladando] = useState(false)
@@ -107,7 +112,7 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
   const cambio = () => { intento.current = null; setError(''); setExito('') }
   const reset = () => {
     cambio(); facturasVersion.current++; descuentoVersion.current++
-    setBusqueda(''); setCliente(null); setFacturas([]); setPagina(1); setMasFacturas(false)
+    setBusqueda(''); setCliente(null); setFacturas([]); setPagina(1); setMasFacturas(false); setSoportesEnvio([])
     setDescuentos({}); setDescuentosManuales({}); setPagos([]); setEditados(new Set())
     setObservacion(''); setNotasManual(null); setCo(coInicial(centroOperacionActivo)); setEncabezadoManual(false)
     setSeleccionManual(null)
@@ -275,6 +280,24 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
       setError('No se pudo confirmar si el recibo se creó. Revisa la pestaña Recibos antes de reintentar.')
     } finally { setVerificando(false) }
   }
+  /** Manda el recibo a aprobación con el soporte (igual que el conductor desde la app): al aprobarse, el recibo se crea solo. */
+  const enviarAprobacion = async () => {
+    const pendientes = faltantes.filter(f => f !== 'Transferencia sin confirmación aprobada')
+    if (pendientes.length) { setError(`Completa: ${pendientes.join(', ')}`); return }
+    if (!soportesEnvio.length) { setError('Adjunta al menos un soporte de la transferencia.'); return }
+    if (!cliente || !asociado || enviando || guardando) return
+    setEnviando(true); setError('')
+    try {
+      const res = await apiClient.get<{ proximoConsecutivo?: { f022_cons_proximo?: number }; data?: { f022_cons_proximo?: number }; f022_cons_proximo?: number }>('/recibo-caja/proximo-consecutivo', { params: { id_cia: 1, id_tipo_docto: 'RC', id_co: co, p_bloquear: 0, p_leer_mandato_tipo: 0 } })
+      const consecutivo = numero(res.data.proximoConsecutivo?.f022_cons_proximo ?? res.data.data?.f022_cons_proximo ?? res.data.f022_cons_proximo)
+      if (!consecutivo) throw new Error('No se recibió un consecutivo válido')
+      const payload = armarPayloadRC({ clienteId: cliente.f9740_id, facturas, descuentos: descuentosEfectivos, aplicar, pagos, parametros, observacion: notasManual?.trim() || observacion, usuario: sesion?.usuario ?? '?', co, caja, consecutivo, ahora: new Date() })
+      if (notasManual !== null) payload.p_notas = notasManual.trim()
+      const enviada = await transferenciasConfirmacionApi.crearRcPendiente(payload as unknown as Record<string, unknown>, soportesEnvio)
+      reset(); setExito(`Transferencia enviada a aprobación (solicitud #${enviada.id}). Cuando la aprueben se crea el recibo con estos datos.`)
+      void queryClient.invalidateQueries({ queryKey: ['transferencias-confirmacion'] })
+    } catch (e) { setError(errorMensaje(e)) } finally { setEnviando(false) }
+  }
   const guardar = async () => {
     if (faltantes.length) { setError(`Completa: ${faltantes.join(', ')}`); return }
     if (!cliente || !asociado || guardando || verificando) return
@@ -362,6 +385,14 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
               <span className="text-right font-semibold tabular-nums">{formatters.currency(Number(row.valor) || 0)}</span>
             </label>)}</div>
             <p className={`mt-2 text-right text-xs tabular-nums ${totalConfirmado < totalTransferencia - 1 ? 'text-destructive' : 'text-foreground'}`}>Seleccionado {formatters.currency(totalConfirmado)} / Transferencia {formatters.currency(totalTransferencia)}</p>
+            {totalConfirmado < totalTransferencia - 1 && <div className="mt-2 space-y-2 rounded-lg border border-dashed border-border p-2">
+              <h4 className="text-xs font-semibold">¿La transferencia aún no está aprobada? Envíala desde aquí</h4>
+              <p className="text-xs text-muted-foreground">Adjunta el soporte y mándala a aprobación, igual que el conductor. Cuando la aprueben, el recibo se crea solo con estos datos.</p>
+              <ZonaSoportes archivos={soportesEnvio} disabled={enviando} ayuda="1 a 10 soportes; JPG, PNG, WEBP o PDF; máximo 10 MB cada uno."
+                onAgregar={nuevos => { const mensaje = validarSoportes(nuevos, soportesEnvio.length); if (mensaje) { setError(mensaje); return } setError(''); setSoportesEnvio(prev => [...prev, ...nuevos]) }}
+                onQuitar={i => setSoportesEnvio(prev => prev.filter((_, index) => index !== i))} />
+              <Button size="sm" disabled={enviando || guardando || !soportesEnvio.length} onClick={() => void enviarAprobacion()}>{enviando ? 'Enviando…' : 'Enviar a aprobación'}</Button>
+            </div>}
           </div>}
         </Card>
         <Card className={`${section} rounded-xl ${!cliente ? 'opacity-60' : ''}`}>
