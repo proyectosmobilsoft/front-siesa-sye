@@ -102,7 +102,7 @@ export interface CrearAsignacionDto {
     rowid_tercero: number
     conductor_id: number
     observacion?: string
-    facturas: Array<{ rowid_factura: number; numero_factura?: number; prefijo_docto?: string; valor: number }>
+    facturas: Array<{ rowid_factura: number; numero_factura?: number; prefijo_docto?: string; valor: number; pagada?: boolean }>
 }
 
 export const asignacionCobroApi = {

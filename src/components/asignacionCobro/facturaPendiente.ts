@@ -10,6 +10,8 @@ export interface FacturaPendiente {
     peso_kg: number
     condicion_pago_id: string | null
     condicion_pago: string | null
+    /** Ya pagada en SIESA (saldo 0): va en el camión pero no hay nada que cobrar. */
+    pagada: boolean
     fecha: string | null
     vence: string | null
     idco: string | null
@@ -94,6 +96,7 @@ export function normalizarFactura(row: Record<string, unknown>): FacturaPendient
         peso_kg: parseValor(primerValor(row, ['peso_kg'])),
         condicion_pago_id: primerValor<string>(row, ['condicion_pago_id']) ?? null,
         condicion_pago: primerValor<string>(row, ['condicion_pago']) ?? null,
+        pagada: primerValor<boolean>(row, ['pagada']) === true,
         fecha: fecha != null ? String(fecha) : null,
         vence: vence != null ? String(vence) : null,
         idco: idco != null ? String(idco) : null,

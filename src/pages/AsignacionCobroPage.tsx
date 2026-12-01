@@ -176,7 +176,7 @@ export const AsignacionCobroPage = () => {
             setSeleccionadas(new Set())
             const [res, yaAsignadas] = await Promise.all([
                 apiClient.get<{ success: boolean; data: Record<string, unknown>[] }>('/factura/facturas', {
-                    params: { id_tercero: cliente.f9740_id },
+                    params: { id_tercero: cliente.f9740_id, incluir_pagadas: 1 },
                 }),
                 asignacionCobroApi.facturasYaAsignadas().catch(() => []),
             ])
@@ -236,6 +236,7 @@ export const AsignacionCobroPage = () => {
                         numero_factura: Number.isFinite(numeroFactura) ? numeroFactura : undefined,
                         prefijo_docto: f.prefijo ?? undefined,
                         valor: f.valor,
+                        pagada: f.pagada || undefined,
                     }
                 })
 
@@ -469,6 +470,7 @@ export const AsignacionCobroPage = () => {
                                                 <td className="px-3 py-2 font-mono text-xs">
                                                     <div>{formatearFacturaPendiente(f)}</div>
                                                     <CondicionPagoChip id={f.condicion_pago_id} descripcion={f.condicion_pago} />
+                                                    {f.pagada && <span className="mt-0.5 inline-block rounded bg-emerald-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-emerald-800" title="Ya está pagada: solo se entrega, no genera cobro">Pagada · solo entrega</span>}
                                                 </td>
                                                 <td className="px-3 py-2 font-mono text-xs">{f.idco ?? '—'}</td>
                                                 <td className="px-3 py-2 text-xs">{formatearFecha(f.fecha)}</td>
