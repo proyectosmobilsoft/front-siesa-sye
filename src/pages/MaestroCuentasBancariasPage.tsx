@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { CuentaBancariaModal } from '@/components/maestro/CuentaBancariaModal'
 import { Modal } from '@/components/ui/modal'
 import { maestroCuentasBancariasApi, CuentaBancariaConfig } from '@/api/maestroCuentasBancarias'
+import { seguridadApi } from '@/api/seguridad'
 import { badgeClass } from '@/utils/badges'
 import { usePermiso } from '@/hooks/usePermiso'
 import { BotonExcel } from '@/components/ui/boton-excel'
@@ -23,6 +24,10 @@ export const MaestroCuentasBancariasPage = () => {
     const [deletingCuenta, setDeletingCuenta] = useState<CuentaBancariaConfig | null>(null)
     const [reactivandoCuenta, setReactivandoCuenta] = useState<CuentaBancariaConfig | null>(null)
     const [cuentas, setCuentas] = useState<CuentaBancariaConfig[]>([])
+    const [nombresRol, setNombresRol] = useState<Record<number, string>>({})
+    useEffect(() => {
+        seguridadApi.listarRoles().then((r) => setNombresRol(Object.fromEntries((r.data ?? []).map((x) => [x.id, x.nombre])))).catch(() => setNombresRol({}))
+    }, [])
     const [loading, setLoading] = useState(true)
     const [deleting, setDeleting] = useState(false)
     const [reactivando, setReactivando] = useState(false)
@@ -166,6 +171,7 @@ export const MaestroCuentasBancariasPage = () => {
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cuenta</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Banco</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Conductores de</th>
+                            <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alerta a</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</th>
                             <th className="h-11 px-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Acciones</th>
                         </tr>
@@ -173,7 +179,7 @@ export const MaestroCuentasBancariasPage = () => {
                     <tbody>
                         {loading ? (
                             <tr>
-                                <td colSpan={7} className="h-32 text-center">
+                                <td colSpan={8} className="h-32 text-center">
                                     <div className="flex items-center justify-center gap-2 text-muted-foreground">
                                         <Loader2 className="h-5 w-5 animate-spin" />
                                         Cargando cuentas bancarias...
@@ -198,6 +204,17 @@ export const MaestroCuentasBancariasPage = () => {
                                                 </div>
                                             ) : (
                                                 <span className="text-xs text-muted-foreground">Todos</span>
+                                            )}
+                                        </td>
+                                        <td className="py-3.5 px-4">
+                                            {c.roles_aviso?.length ? (
+                                                <div className="flex flex-wrap gap-1">
+                                                    {c.roles_aviso.map((rol) => (
+                                                        <span key={rol} className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">{nombresRol[rol] ?? `Rol ${rol}`}</span>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <span className="text-xs text-muted-foreground">Todos los aprobadores</span>
                                             )}
                                         </td>
                                         <td className="py-3.5 px-4">
@@ -256,7 +273,7 @@ export const MaestroCuentasBancariasPage = () => {
                             })
                         ) : (
                             <tr>
-                                <td colSpan={7} className="h-24 text-center text-muted-foreground">
+                                <td colSpan={8} className="h-24 text-center text-muted-foreground">
                                     No se encontraron cuentas bancarias.
                                 </td>
                             </tr>

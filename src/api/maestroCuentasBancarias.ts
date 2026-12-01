@@ -14,6 +14,8 @@ export interface CuentaBancariaConfig {
     f026_nro_cuenta?: string
     /** Centros de operación cuyos conductores ven la cuenta; vacío = la ven todos */
     centros_operacion?: string[]
+    /** Ids de los roles a los que les llega el aviso de las transferencias de esta cuenta; vacío = todos los aprobadores */
+    roles_aviso?: number[]
 }
 
 export interface CuentaBancariaConfigDto {
@@ -21,6 +23,8 @@ export interface CuentaBancariaConfigDto {
     id_cuenta: string
     /** Qué conductores la ven: lista de centros (001, 002); vacía = todos. Si se omite al editar, no cambia */
     centros_operacion?: string[]
+    /** A qué roles les llega el aviso de transferencias de esta cuenta (vacía = todos los aprobadores). Si se omite al editar, no cambia */
+    roles_aviso?: number[]
 }
 
 /** Fila real de t026_mm_cuentas_bancarias (SIESA), campos relevantes para el selector/tabla */

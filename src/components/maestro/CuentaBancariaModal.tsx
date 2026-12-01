@@ -6,6 +6,7 @@ import { Select } from '@/components/ui/select'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { maestroCuentasBancariasApi, CuentaBancariaConfig, CuentaBancariaSiesa } from '@/api/maestroCuentasBancarias'
 import { CENTROS_OPERACION } from '@/config/centrosOperacion'
+import { seguridadApi, type AuthRole } from '@/api/seguridad'
 
 interface CuentaBancariaModalProps {
     isOpen: boolean
@@ -22,6 +23,8 @@ export const CuentaBancariaModal = ({ isOpen, onClose, cuenta }: CuentaBancariaM
     const [idCia, setIdCia] = useState('')
     const [idCuenta, setIdCuenta] = useState('')
     const [centros, setCentros] = useState<string[]>([])
+    const [rolesAviso, setRolesAviso] = useState<number[]>([])
+    const [roles, setRoles] = useState<AuthRole[]>([])
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -31,6 +34,15 @@ export const CuentaBancariaModal = ({ isOpen, onClose, cuenta }: CuentaBancariaM
         setIdCia(cuenta?.f026_id_cia != null ? String(cuenta.f026_id_cia) : '')
         setIdCuenta(cuenta?.f026_id ?? '')
         setCentros(cuenta?.centros_operacion ?? [])
+        setRolesAviso(cuenta?.roles_aviso ?? [])
+        // Solo los roles que pueden aprobar transferencias: los demás nunca recibirían el aviso.
+        seguridadApi.listarRoles()
+            .then((r) => {
+                const todos = r.data ?? []
+                const aprobadores = todos.filter((x) => x.permisos?.some((p) => p.codigo === 'APROBAR_TRANSFERENCIA'))
+                setRoles(aprobadores.length ? aprobadores : todos)
+            })
+            .catch(() => setRoles([]))
         setSeleccion('')
         setError(null)
 
@@ -74,6 +86,7 @@ export const CuentaBancariaModal = ({ isOpen, onClose, cuenta }: CuentaBancariaM
                 id_cia: Number(idCia.trim()),
                 id_cuenta: idCuenta.trim(),
                 centros_operacion: centros,
+                roles_aviso: rolesAviso,
             }
 
             if (isEditing && cuenta?.id) {
@@ -189,6 +202,36 @@ export const CuentaBancariaModal = ({ isOpen, onClose, cuenta }: CuentaBancariaM
                     </div>
                     <p className="text-xs text-muted-foreground">
                         Los conductores de cada centro solo ven las cuentas marcadas con su centro. Sin marcar ninguno, la ven los conductores de todos los centros.
+                    </p>
+                </fieldset>
+
+                <fieldset className="space-y-1.5">
+                    <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">¿A qué roles les llega la alerta de transferencias?</legend>
+                    {roles.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Cargando roles...</p>
+                    ) : (
+                        <div className="flex flex-wrap gap-2">
+                            {roles.map((rol) => {
+                                const marcado = rolesAviso.includes(rol.id)
+                                return (
+                                    <label
+                                        key={rol.id}
+                                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${marcado ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-muted-foreground/50'}`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={marcado}
+                                            onChange={() => setRolesAviso((prev) => (marcado ? prev.filter((r) => r !== rol.id) : [...prev, rol.id]))}
+                                            className="h-4 w-4 rounded border-input"
+                                        />
+                                        {rol.nombre}
+                                    </label>
+                                )
+                            })}
+                        </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                        Cuando llega una transferencia a esta cuenta, la alerta (notificación y alarma) solo les aparece a los usuarios de los roles marcados. Sin marcar ninguno, le llega a todos los que aprueban transferencias.
                     </p>
                 </fieldset>
 
