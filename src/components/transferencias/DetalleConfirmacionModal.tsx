@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { transferenciasConfirmacionApi, type DetalleConfirmacion, type TransferenciaDelRecaudo } from '@/api/transferenciasConfirmacion'
 import { usePermiso } from '@/hooks/usePermiso'
 import { Modal } from '@/components/ui/modal'
+import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatters } from '@/utils/formatters'
@@ -53,6 +54,16 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
       onSaved(esSaldo ? { aprobar: 'Saldo aprobado', rechazar: 'Solicitud de saldo rechazada', anular: 'Solicitud de saldo anulada', reintentar: 'RC creado' }[accion] : { aprobar: 'Transferencia aprobada', rechazar: 'Transferencia rechazada', anular: 'Transferencia anulada', reintentar: 'RC creado' }[accion])
     } catch (e) { setError(errorMensaje(e)); await detalle.refetch(); void queryClient.invalidateQueries({ queryKey: ['transferencias-confirmacion', 'lista'] }); void queryClient.invalidateQueries({ queryKey: ['transferencias-confirmacion', 'resumen'] }) } finally { setSaving(false) }
   }
+  const [quitando, setQuitando] = useState<number | null>(null)
+  const quitarSoporte = async (soporteId: number) => {
+    setSaving(true); setError('')
+    try {
+      await transferenciasConfirmacionApi.eliminarSoporte(id, soporteId, true)
+      setQuitando(null)
+      await detalle.refetch()
+      void queryClient.invalidateQueries({ queryKey: ['transferencias-confirmacion', 'lista'] })
+    } catch (e) { setError(errorMensaje(e)) } finally { setSaving(false) }
+  }
   const subir = async () => {
     const validation = validarSoportes(files, row?.soportes.length ?? 0)
     if (validation) { setError(validation); return }
@@ -102,7 +113,12 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
       </div>
       {row.tiene_payload && <div className="rounded-lg border border-border p-3"><h3 className="font-semibold">Datos del recibo</h3><p>Cliente: {typeof resumenPayload(row)?.cliente === 'string' ? resumenPayload(row)?.cliente as string : row.razon_social}</p><p>Valor: {formatters.currency(Number(resumenPayload(row)?.valor ?? row.valor))}</p><p>Facturas: {resumenPayload(row)?.facturas?.map(facturaTexto).join(', ') || '—'}</p><p>Medios: {resumenPayload(row)?.medios?.map(medioTexto).join(', ') || '—'}</p></div>}
       <div><h3 className="font-semibold">Facturas</h3>{row.facturas.length ? <ul className="mt-1 space-y-1">{row.facturas.map(f => <li key={f.rowid_sa} className="flex justify-between gap-3 border-b border-border py-1"><span>{f.documento}</span><span className="tabular-nums">Saldo {formatters.currency(Number(f.saldo) || 0)}</span></li>)}</ul> : <p className="text-muted-foreground">Sin facturas asociadas.</p>}</div>
-      {!esSaldo && <div><h3 className="font-semibold">Soportes</h3><div className="mt-2 grid gap-2 sm:grid-cols-3">{row.soportes.map(s => <SoporteProtegido key={s.id} url={s.url} mime={s.mime} nombre={s.nombre_original} variante="tarjeta" />)}</div></div>}
+      {!esSaldo && <div><h3 className="font-semibold">Soportes</h3><div className="mt-2 grid gap-2 sm:grid-cols-3">{row.soportes.map(s => <div key={s.id} className="space-y-1">
+        <SoporteProtegido url={s.url} mime={s.mime} nombre={s.nombre_original} variante="tarjeta" />
+        {row.estado === 'PENDIENTE' && row.soportes.length > 1 && (quitando === s.id
+          ? <div className="flex items-center justify-center gap-1 text-xs"><Button size="sm" variant="destructive" className="h-7 px-2 text-xs" disabled={saving} onClick={() => void quitarSoporte(s.id)}>Sí, quitar</Button><Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={saving} onClick={() => setQuitando(null)}>No</Button></div>
+          : <Button size="sm" variant="ghost" className="h-7 w-full gap-1 text-xs text-muted-foreground hover:text-destructive" disabled={saving} onClick={() => setQuitando(s.id)}><Trash2 className="h-3.5 w-3.5" /> Quitar</Button>)}
+      </div>)}</div>{row.estado === 'PENDIENTE' && <p className="mt-1 text-xs text-muted-foreground">Si pegaste un soporte equivocado, quítalo mientras la solicitud esté pendiente. Una vez aprobada ya no se puede.</p>}</div>}
       <TransferenciasDelRecaudo row={row} />
       <div className="rounded-lg bg-muted/50 p-3"><h3 className="font-semibold">Trazabilidad</h3><p>Enviado por {row.conductor_nombre || row.created_by_usuario} el {formatters.dateTime(row.created_at)}</p>
         {row.revisado_at && <p>{row.estado === 'RECHAZADA' ? 'Rechazado' : 'Aprobado'} por {row.revisado_by_usuario || '—'} el {formatters.dateTime(row.revisado_at)}</p>}

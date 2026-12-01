@@ -119,6 +119,7 @@ export const transferenciasConfirmacionApi = {
     const form = new FormData(); files.forEach(file => form.append('soportes', file))
     return (await apiClient.post(`${base}/${id}/soportes`, form, { ...multipart, silenciarAviso })).data
   },
+  eliminarSoporte: async (id: number, soporteId: number, silenciarAviso = false) => (await apiClient.delete(`${base}/${id}/soportes/${soporteId}`, { silenciarAviso })).data,
   saldoCliente: async (rowid: number) => (await apiClient.get<{ data: SaldoCliente }>(`${base}/saldo-cliente/${rowid}`)).data.data,
   aprobar: async (id: number, valor?: number, silenciarAviso = false) => (await apiClient.patch<{ data?: ConfirmacionTransferencia }>(`${base}/${id}/aprobar`, valor == null ? undefined : { valor }, { silenciarAviso })).data,
   reintentarRc: async (id: number, silenciarAviso = false) => (await apiClient.patch<{ data?: ConfirmacionTransferencia }>(`${base}/${id}/reintentar-rc`, undefined, { silenciarAviso })).data,

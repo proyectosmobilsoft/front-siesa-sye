@@ -22,9 +22,12 @@ function Miniatura({ archivo }: { archivo: File }) {
     setUrl(objectUrl)
     return () => URL.revokeObjectURL(objectUrl)
   }, [archivo])
-  return url
-    ? <img src={url} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />
-    : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-muted"><FileText className="h-7 w-7 text-primary" /></span>
+  const contenido = url
+    ? <img src={url} alt="" className="h-20 w-20 shrink-0 rounded object-cover" />
+    : <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded bg-muted"><FileText className="h-8 w-8 text-primary" /></span>
+  // Pulsar la miniatura la abre en grande (antes de subirla) para comprobar que es el soporte correcto.
+  return <button type="button" title="Ver en grande" aria-label={`Ver ${archivo.name} en grande`} className="shrink-0 rounded hover:opacity-80"
+    onClick={() => { const abierto = URL.createObjectURL(archivo); window.open(abierto, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(abierto), 60_000) }}>{contenido}</button>
 }
 
 const tamano = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
