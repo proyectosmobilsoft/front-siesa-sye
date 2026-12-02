@@ -28,6 +28,7 @@ import { MontoAlineado } from '@/components/ui/monto-alineado'
 import { descargarAnexoCuadrePdf } from '@/utils/cuadreCajaPdf'
 import { Cargando } from '@/components/ui/cargando'
 import { BotonExcel } from '@/components/ui/boton-excel'
+import { FotosEntregaBoton } from '@/components/asignacionCobro/FotosEntregaBoton'
 import { usePermiso } from '@/hooks/usePermiso'
 import { PERMISOS } from '@/config/permisos'
 import { BotonPdfRC } from '@/components/reciboCaja/BotonPdfRC'
@@ -989,7 +990,10 @@ function RcConductorFilas({ rc: rcRecibido, loading, conductorNombre, entregas =
                   <span className="tabular-nums text-muted-foreground">· {fechaEntrega(e.entrega_at)} · C.O. {e.id_co}</span>
                 </div>
                 <div className="truncate font-medium" title={e.cliente_nombre ?? undefined}>{e.cliente_nombre ?? `Cliente #${e.rowid_tercero}`}</div>
-                <div className="truncate text-[10px] text-muted-foreground">Recibió: {e.receptor_nombre ?? '—'}</div>
+                <div className="flex items-center gap-2 truncate text-[10px] text-muted-foreground">
+                  <span className="truncate">Recibió: {e.receptor_nombre ?? '—'}</span>
+                  <FotosEntregaBoton entrega={e} />
+                </div>
               </div>
               <span
                 className="shrink-0 rounded-full border border-indigo-500/20 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-400"
