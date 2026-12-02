@@ -34,6 +34,7 @@ export const EntregadasSinRcTab = () => {
     const [busqueda, setBusqueda] = useState('')
     const [soloPorCobrar, setSoloPorCobrar] = useState(true)
     const [fotosDe, setFotosDe] = useState<EntregadaSinRc | null>(null)
+    const [errorFotos, setErrorFotos] = useState<string | null>(null)
     const [urls, setUrls] = useState<string[]>([])
     const [cargandoFotos, setCargandoFotos] = useState(false)
 
@@ -75,9 +76,13 @@ export const EntregadasSinRcTab = () => {
     const verFotos = async (fila: EntregadaSinRc) => {
         setFotosDe(fila)
         setUrls([])
+        setErrorFotos(null)
         setCargandoFotos(true)
         try {
             setUrls(await Promise.all(fila.fotos.map((id) => asignacionCobroApi.fotoEntrega(id))))
+        } catch (e) {
+            const estado = (e as { response?: { status?: number } })?.response?.status
+            setErrorFotos(estado === 410 || estado === 404 ? 'Las fotos de esta entrega ya no están en el servidor.' : 'No se pudieron cargar las fotos. Intenta de nuevo.')
         } finally {
             setCargandoFotos(false)
         }
@@ -298,6 +303,8 @@ export const EntregadasSinRcTab = () => {
                     )}
                     {cargandoFotos ? (
                         <Cargando texto="Cargando fotos" compacto />
+                    ) : errorFotos ? (
+                        <p className="text-sm text-destructive">{errorFotos}</p>
                     ) : (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             {urls.map((u, i) => (

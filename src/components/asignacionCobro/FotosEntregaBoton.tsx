@@ -16,18 +16,21 @@ export function FotosEntregaBoton({ entrega }: { entrega: EntregadaSinRc }) {
     const [abierto, setAbierto] = useState(false)
     const [urls, setUrls] = useState<string[]>([])
     const [cargando, setCargando] = useState(false)
-    const [error, setError] = useState(false)
+    const [error, setError] = useState<string | null>(null)
     if (!entrega.fotos?.length) return null
 
     const abrir = async () => {
         setAbierto(true)
         setUrls([])
-        setError(false)
+        setError(null)
         setCargando(true)
         try {
             setUrls(await Promise.all(entrega.fotos.map((id) => asignacionCobroApi.fotoEntrega(id))))
-        } catch {
-            setError(true)
+        } catch (e) {
+            const estado = (e as { response?: { status?: number } })?.response?.status
+            setError(estado === 410 || estado === 404
+                ? 'Las fotos de esta entrega ya no están en el servidor.'
+                : 'No se pudieron cargar las fotos. Intenta de nuevo.')
         } finally {
             setCargando(false)
         }
@@ -60,7 +63,7 @@ export function FotosEntregaBoton({ entrega }: { entrega: EntregadaSinRc }) {
                         <div className="modal-summary-footer"><span>Nota de entrega: <strong>{entrega.nota}</strong></span></div>
                     )}
                     {cargando ? <Cargando texto="Cargando fotos" compacto /> : error ? (
-                        <p className="text-sm text-destructive">No se pudieron cargar las fotos. Intenta de nuevo.</p>
+                        <p className="text-sm text-destructive">{error}</p>
                     ) : (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             {urls.map((u, i) => (
