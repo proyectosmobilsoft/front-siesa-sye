@@ -10,6 +10,8 @@ export interface ConfigDescuento {
     activo: boolean
     descripcion: string | null
     name: string
+    /** Código de la condición de pago de SIESA a la que aplica (KE1, KE2…); null si es un detalle genérico */
+    id_cond_pago_siesa?: string | null
 }
 
 /** Estructura que viene del backend (nueva API maestros) */

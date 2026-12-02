@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { CondicionPagoModal } from '@/components/financiero/CondicionPagoModal'
 import { Modal } from '@/components/ui/modal'
 import { AlertTriangle } from 'lucide-react'
-import { financieroApi, CondicionPago } from '@/api/financiero'
+import { financieroApi, CondicionPago, ConfigDescuento } from '@/api/financiero'
 import { badgeClass } from '@/utils/badges'
 import { usePermiso } from '@/hooks/usePermiso'
 import { Cargando } from '@/components/ui/cargando'
@@ -27,6 +27,7 @@ export const MaestroDescuentosFinancierosPage = () => {
     const [deletingCondicion, setDeletingCondicion] = useState<CondicionPago | null>(null)
     const [condiciones, setCondiciones] = useState<CondicionPago[]>([])
     const [loading, setLoading] = useState(true)
+    const [configs, setConfigs] = useState<ConfigDescuento[]>([])
     const [deleting, setDeleting] = useState(false)
     const [errorDelete, setErrorDelete] = useState<string | null>(null)
     const [, setTotal] = useState(0)
@@ -35,7 +36,11 @@ export const MaestroDescuentosFinancierosPage = () => {
     const fetchCondiciones = async (searchTerm = search) => {
         try {
             setLoading(true)
-            const res = await financieroApi.listarCondicionesPago(false)
+            const [res, cfg] = await Promise.all([
+                financieroApi.listarCondicionesPago(false),
+                financieroApi.listarConfigDescuentos().catch(() => null),
+            ])
+            if (cfg) setConfigs(cfg.data ?? [])
             const data = res.data ?? []
             const filtered = searchTerm.trim()
                 ? data.filter(
@@ -78,6 +83,8 @@ export const MaestroDescuentosFinancierosPage = () => {
         setEditingCondicion(condicion)
         setIsModalOpen(true)
     }
+
+    const configsDe = (code: string) => configs.filter((x) => (x.id_cond_pago_siesa ?? '').trim().toUpperCase() === code.trim().toUpperCase())
 
     const handleModalClose = () => {
         setIsModalOpen(false)
@@ -146,6 +153,7 @@ export const MaestroDescuentosFinancierosPage = () => {
                         <tr className="border-b bg-muted/50">
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Código</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nombre</th>
+                            <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground" title="Días en que nuestros RC aplican el descuento financiero">Días del descuento</th>
                             <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</th>
                             <th className="h-11 px-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Acciones</th>
                         </tr>
@@ -153,7 +161,7 @@ export const MaestroDescuentosFinancierosPage = () => {
                     <tbody>
                         {loading ? (
                             <tr>
-                                <td colSpan={4} className="h-32 text-center">
+                                <td colSpan={5} className="h-32 text-center">
                                     <Cargando compacto texto="Cargando condiciones de pago" />
                                 </td>
                             </tr>
@@ -162,6 +170,7 @@ export const MaestroDescuentosFinancierosPage = () => {
                                 <tr key={c.code} className="border-b transition-colors hover:bg-muted/40">
                                     <td className="py-3.5 px-4 font-mono text-sm font-semibold text-primary">{c.code}</td>
                                     <td className="py-3.5 px-4">{c.name}</td>
+                                    <td className="py-3.5 px-4 text-muted-foreground">{configsDe(c.code).map((x) => x.dias_limite).join(' / ') || '—'}</td>
                                     <td className="py-3.5 px-4">
                                         <span
                                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass(c.status === 1 || c.status === true ? 'green' : 'red')}`}
@@ -203,7 +212,7 @@ export const MaestroDescuentosFinancierosPage = () => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan={4} className="h-24 text-center text-muted-foreground">
+                                <td colSpan={5} className="h-24 text-center text-muted-foreground">
                                     No se encontraron condiciones de pago.
                                 </td>
                             </tr>
@@ -217,6 +226,7 @@ export const MaestroDescuentosFinancierosPage = () => {
                     isOpen={isModalOpen}
                     onClose={handleModalClose}
                     condicion={editingCondicion}
+                    configs={editingCondicion ? configsDe(editingCondicion.code) : []}
                 />
             )}
 

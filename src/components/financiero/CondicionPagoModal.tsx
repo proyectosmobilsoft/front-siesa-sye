@@ -3,15 +3,17 @@ import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AlertCircle } from 'lucide-react'
-import { financieroApi, CondicionPago } from '@/api/financiero'
+import { financieroApi, CondicionPago, ConfigDescuento } from '@/api/financiero'
 
 interface CondicionPagoModalProps {
     isOpen: boolean
     onClose: () => void
     condicion: CondicionPago | null
+    /** Configuración de descuento financiero (BD2) de esta condición, vinculada por su código SIESA */
+    configs?: ConfigDescuento[]
 }
 
-export const CondicionPagoModal = ({ isOpen, onClose, condicion }: CondicionPagoModalProps) => {
+export const CondicionPagoModal = ({ isOpen, onClose, condicion, configs = [] }: CondicionPagoModalProps) => {
     const isEditing = !!condicion
 
     const [code, setCode] = useState('')
@@ -20,6 +22,9 @@ export const CondicionPagoModal = ({ isOpen, onClose, condicion }: CondicionPago
     const [diasVcto, setDiasVcto] = useState(0)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [diasDescuento, setDiasDescuento] = useState<Record<number, string>>({})
+    const [guardandoDias, setGuardandoDias] = useState<number | null>(null)
+    const [mensajeDias, setMensajeDias] = useState<string | null>(null)
 
     useEffect(() => {
         if (!isOpen) return
@@ -29,7 +34,33 @@ export const CondicionPagoModal = ({ isOpen, onClose, condicion }: CondicionPago
         setStatus(condicion?.status === true || condicion?.status === 1 ? 1 : 0)
         setDiasVcto(condicion?.dias_vcto ?? 0)
         setError(null)
+        setDiasDescuento(Object.fromEntries(configs.filter((c) => c.id != null).map((c) => [c.id as number, String(c.dias_limite)])))
+        setMensajeDias(null)
     }, [isOpen, condicion?.code])
+
+    const guardarDias = async (cfg: ConfigDescuento) => {
+        if (cfg.id == null || cfg.condicion_pago_id == null) return
+        const texto = (diasDescuento[cfg.id] ?? '').trim()
+        if (!/^\d+$/.test(texto)) { setMensajeDias('Los días deben ser un entero mayor o igual a 0'); return }
+        try {
+            setGuardandoDias(cfg.id)
+            setMensajeDias(null)
+            await financieroApi.actualizarConfigDescuento(cfg.id, {
+                condicion_pago_id: cfg.condicion_pago_id,
+                porcentaje_descuento: cfg.porcentaje_descuento,
+                dias_limite: Number(texto),
+                mostrar_aviso: cfg.mostrar_aviso,
+                activo: cfg.activo,
+                descripcion: cfg.descripcion,
+                name: cfg.name,
+            })
+            setMensajeDias('Días guardados. Aplican de inmediato a los nuevos recibos.')
+        } catch (err: any) {
+            setMensajeDias(err?.response?.data?.message || 'No se pudieron guardar los días')
+        } finally {
+            setGuardandoDias(null)
+        }
+    }
 
     const handleSave = async () => {
         if (!code.trim() || !descripcion.trim()) {
@@ -131,7 +162,7 @@ export const CondicionPagoModal = ({ isOpen, onClose, condicion }: CondicionPago
 
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Días Límite</label>
+                        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Días de vencimiento</label>
                         <Input
                             type="number"
                             placeholder="0"
@@ -142,6 +173,33 @@ export const CondicionPagoModal = ({ isOpen, onClose, condicion }: CondicionPago
                         />
                     </div>
                 </div>
+
+                {isEditing && configs.length > 0 && (
+                    <div className="space-y-2 border-t pt-4">
+                        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Días para el descuento financiero</label>
+                        {configs.map((cfg) => (
+                            <div key={cfg.id} className="flex items-center gap-2">
+                                <Input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={cfg.id != null ? diasDescuento[cfg.id] ?? '' : ''}
+                                    onChange={(e) => cfg.id != null && setDiasDescuento((a) => ({ ...a, [cfg.id as number]: e.target.value }))}
+                                    className="h-10"
+                                    disabled={guardandoDias !== null}
+                                />
+                                <Button type="button" variant="outline" className="shrink-0" onClick={() => guardarDias(cfg)} disabled={guardandoDias !== null}>
+                                    {guardandoDias === cfg.id ? 'Guardando...' : 'Guardar días'}
+                                </Button>
+                            </div>
+                        ))}
+                        {mensajeDias && <p className="text-xs text-foreground" role="status">{mensajeDias}</p>}
+                        <p className="text-xs text-muted-foreground">
+                            Aplica solo a los RC hechos desde esta plataforma (web y app). SIESA y la factura impresa mantienen sus propios días.
+                            Si es menor o igual a los de SIESA no cambia nada; si es mayor, amplía la ventana del descuento.
+                        </p>
+                    </div>
+                )}
 
                 <div className="flex justify-end gap-3 pt-4 border-t">
                     <Button
