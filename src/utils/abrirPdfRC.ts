@@ -9,7 +9,7 @@ import { apiClient } from '@/api/client'
 export async function abrirPdfRC(rowid: number): Promise<void> {
   const ventana = window.open('', '_blank')
   try {
-    const res = await apiClient.get<Blob>(`/recibo-caja/${rowid}/pdf`, { responseType: 'blob' })
+    const res = await apiClient.get<Blob>(`/recibo-caja/${rowid}/pdf`, { params: { confirmaciones: 1 }, responseType: 'blob' })
     const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
     if (ventana) ventana.location.href = url
     else window.open(url, '_blank')
@@ -28,7 +28,7 @@ export async function abrirPdfRC(rowid: number): Promise<void> {
 export async function abrirPdfRCs(rowids: number[], opciones: { soportes?: boolean } = {}): Promise<void> {
   const ventana = window.open('', '_blank')
   try {
-    const res = await apiClient.post<Blob>('/recibo-caja/pdf', { rowids, soportes: opciones.soportes === true }, { responseType: 'blob', timeout: 5 * 60 * 1000 })
+    const res = await apiClient.post<Blob>('/recibo-caja/pdf', { rowids, soportes: opciones.soportes === true, confirmaciones: true }, { responseType: 'blob', timeout: 5 * 60 * 1000 })
     const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
     if (ventana) ventana.location.href = url
     else window.open(url, '_blank')
