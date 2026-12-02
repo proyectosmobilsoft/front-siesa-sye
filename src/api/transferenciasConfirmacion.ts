@@ -121,7 +121,7 @@ export const transferenciasConfirmacionApi = {
   },
   eliminarSoporte: async (id: number, soporteId: number, silenciarAviso = false) => (await apiClient.delete(`${base}/${id}/soportes/${soporteId}`, { silenciarAviso })).data,
   saldoCliente: async (rowid: number) => (await apiClient.get<{ data: SaldoCliente }>(`${base}/saldo-cliente/${rowid}`)).data.data,
-  aprobar: async (id: number, valor?: number, silenciarAviso = false) => (await apiClient.patch<{ data?: ConfirmacionTransferencia }>(`${base}/${id}/aprobar`, valor == null ? undefined : { valor }, { silenciarAviso })).data,
+  aprobar: async (id: number, valor?: number, silenciarAviso = false, anticipos?: { rowid_sa: number; valor: number }[]) => (await apiClient.patch<{ data?: ConfirmacionTransferencia }>(`${base}/${id}/aprobar`, valor == null ? undefined : { valor, ...(anticipos ? { anticipos } : {}) }, { silenciarAviso })).data,
   reintentarRc: async (id: number, silenciarAviso = false) => (await apiClient.patch<{ data?: ConfirmacionTransferencia }>(`${base}/${id}/reintentar-rc`, undefined, { silenciarAviso })).data,
   rechazar: async (id: number, motivo: string, silenciarAviso = false) => (await apiClient.patch(`${base}/${id}/rechazar`, { motivo }, { silenciarAviso })).data,
   anular: async (id: number, silenciarAviso = false) => (await apiClient.patch(`${base}/${id}/anular`, undefined, { silenciarAviso })).data,
