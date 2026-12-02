@@ -13,6 +13,9 @@ import { cn } from '@/lib/utils'
  * exportar. Exporta lo que muestra la pantalla: respeta filtros y la página en curso, y las celdas de
  * dinero y cantidades salen como números.
  */
+/** Un despliegue nuevo deja sin existir los archivos que una pestaña vieja intenta cargar (exceljs) */
+const esPaginaVieja = (e: unknown) => /dynamically imported module|Importing a module script failed|ChunkLoadError|Failed to fetch/i.test(String((e as Error)?.message ?? e))
+
 export function BotonExcel({ nombre, alcance, className, disabled }: {
   /** Nombre del archivo (sin fecha ni extensión) */
   nombre: string
@@ -34,7 +37,7 @@ export function BotonExcel({ nombre, alcance, className, disabled }: {
       if (n === 0) setAviso('No hay filas para exportar')
     } catch (e) {
       console.error('Error exportando a Excel:', e)
-      setAviso('No se pudo exportar')
+      setAviso(esPaginaVieja(e) ? 'La página quedó desactualizada: recárgala con Ctrl+F5' : 'No se pudo exportar')
     } finally {
       setTrabajando(false)
       setTimeout(() => setAviso(null), 3500)
