@@ -171,6 +171,10 @@ export const CondicionPagoModal = ({ isOpen, onClose, condicion, configs = [] }:
                             className="h-10"
                             min="0"
                         />
+                        <p className="text-xs text-amber-700 dark:text-amber-400">
+                            Ojo: este plazo y el botón "Actualizar" se guardan directamente en SIESA y cambian el vencimiento de las facturas nuevas con esta condición.
+                            Para ampliar los días del descuento financiero usa el campo "Días para el descuento financiero" de abajo.
+                        </p>
                     </div>
                 </div>
 
