@@ -275,6 +275,7 @@ function DetalleConcepto({ concepto }: { concepto: ConceptoCalculado }) {
               <th className="px-3 py-2 text-left nu-th">C.O.</th>
               <th className="px-3 py-2 text-left nu-th">Fecha</th>
               <th className="px-3 py-2 text-left nu-th">Tercero</th>
+              {esRecaudo && <th className="px-3 py-2 text-left nu-th">Facturas</th>}
               <th className="px-3 py-2 text-left nu-th">Creado por</th>
               {montos.map((col) => (
                 <th key={col} className="px-3 py-2 text-right nu-th">{TITULO_COLUMNA[col]}</th>
@@ -283,17 +284,17 @@ function DetalleConcepto({ concepto }: { concepto: ConceptoCalculado }) {
           </thead>
           <tbody>
             {visibles.slice(0, limite).map((doc) => (
-              <FilaDocumento key={doc.rowid} doc={doc} montos={montos} marcarConsignado={esRecaudo} onVerFacturas={() => setRecogida(doc)} />
+              <FilaDocumento key={doc.rowid} doc={doc} montos={montos} marcarConsignado={esRecaudo} conFacturas={esRecaudo} onVerFacturas={() => setRecogida(doc)} />
             ))}
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={5 + montos.length} className="py-6 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">Sin documentos para este filtro</td>
+                <td colSpan={5 + (esRecaudo ? 1 : 0) + montos.length} className="py-6 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">Sin documentos para este filtro</td>
               </tr>
             )}
           </tbody>
           <tfoot className="sticky bottom-0 z-10 bg-card">
             <tr className="border-t-2 border-border bg-muted/40 font-bold">
-              <td colSpan={5} className="px-3 py-2">
+              <td colSpan={5 + (esRecaudo ? 1 : 0)} className="px-3 py-2">
                 Total {concepto.nombre.toLowerCase()}
                 <span className="ml-2 text-[11px] font-semibold text-muted-foreground">{documentos.length} documento{documentos.length !== 1 ? 's' : ''}</span>
               </td>
@@ -369,7 +370,7 @@ function DetalleConcepto({ concepto }: { concepto: ConceptoCalculado }) {
   )
 }
 
-function FilaDocumento({ doc, montos, marcarConsignado, onVerFacturas }: { doc: CuadreCajaDoc; montos: ColumnaMonto[]; marcarConsignado: boolean; onVerFacturas: () => void }) {
+function FilaDocumento({ doc, montos, marcarConsignado, conFacturas, onVerFacturas }: { doc: CuadreCajaDoc; montos: ColumnaMonto[]; marcarConsignado: boolean; conFacturas: boolean; onVerFacturas: () => void }) {
   return (
     <tr className="border-b border-border/30 last:border-0 hover:bg-muted/30">
       <td className="whitespace-nowrap px-3 py-2 font-semibold text-primary">
@@ -397,6 +398,13 @@ function FilaDocumento({ doc, montos, marcarConsignado, onVerFacturas }: { doc: 
           </button>
         )}
       </td>
+      {conFacturas && (
+        <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+          {(doc.facturas?.length ?? 0) > 0
+            ? doc.facturas?.map((f) => <div key={`${f.tipo}-${f.numero}`}>{f.tipo} {f.numero}</div>)
+            : <span className="text-muted-foreground">—</span>}
+        </td>
+      )}
       <td className="whitespace-nowrap px-3 py-2">
         <span className={cn('mr-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase', doc.origen === 'APP' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
           {doc.origen === 'APP' ? 'App/Web' : 'SIESA'}

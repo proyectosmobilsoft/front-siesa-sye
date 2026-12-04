@@ -22,6 +22,8 @@ export interface CuadreCajaDoc {
   credito: number
   total: number
   /** Solo en la recogida del POS (R01): facturas de contado C01 y notas N01 que agrupa. */
+  /** Solo en los recibos de caja (RECAUDOS): facturas que cruza cada RC. */
+  facturas?: { tipo: string; numero: number; valor: number }[]
   facturas_pos?: { tipo: string; numero: number; tercero: string; nit: string; valor: number }[]
   /** Solo en TC hechos desde Traslado de Fondos (se cruza por rowid del documento en SIESA). */
   traslado?: { origen: string; destino: string; medio: string; usuario: string; motivo: string }
