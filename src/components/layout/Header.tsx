@@ -10,6 +10,7 @@ import { useAuthStore, CO_AMBOS } from '@/store/authStore'
 import { useAlarmaTransferencias } from '@/components/transferencias/alarmaContext'
 import { PERMISOS } from '@/config/permisos'
 import { ReportarProblema } from '@/components/tickets/ReportarProblema'
+import { CampanaTickets } from '@/components/tickets/CampanaTickets'
 import { PestanasHeader } from './PestanasHeader'
 
 // Decodifica el payload del JWT sin librerías externas
@@ -97,6 +98,7 @@ export const Header = () => {
 
                 {/* Right — tema + usuario + logout */}
                 <div className="flex items-center gap-3 flex-shrink-0">
+                    <CampanaTickets />
                     <ReportarProblema />
                     {puedeAprobar && alarma && <div className="flex items-center gap-1.5 text-xs">
                         {!alarma.activa ? <Button size="sm" variant="outline" onClick={alarma.activar}>Activar alarma</Button> : <>

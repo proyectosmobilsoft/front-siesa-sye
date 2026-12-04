@@ -18,6 +18,8 @@ export interface Ticket {
   motivo_rechazo: string | null; notas: string | null; solucionado_at: string | null
   solucionado_por_nombre: string | null; created_at: string; updated_at: string; capturas: CapturaTicket[]
 }
+export interface ComentarioTicket { id: number; autor_id: number; autor_nombre: string; es_staff: boolean; texto: string; created_at: string }
+export interface NotificacionTicket { id: number; titulo: string; estado: EstadoTicket; pipeline_estado: PipelineTicket; updated_at: string; ultimo_autor: string | null; ultimo_comentario: string | null }
 export interface ResumenTickets { pendientes: number; aceptados: number; cerrados: number; rechazados: number; pipeline: Partial<Record<PipelineTicket, number>> }
 export interface ListarTicketsParams { vista: VistaTickets; desde?: string; hasta?: string; search?: string; page: number; pageSize: number }
 export interface PaginaTickets { success: boolean; data: Ticket[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }
@@ -45,5 +47,9 @@ export const ticketsApi = {
   rechazar: async (id: number, razon: RazonRechazo, motivo: string) => (await apiClient.patch(`${base}/${id}/rechazar`, { razon, motivo })).data,
   tomar: async (id: number, tipo_trabajo: TipoTrabajo) => (await apiClient.patch(`${base}/${id}/tomar`, { tipo_trabajo })).data,
   mover: async (id: number, pipeline_estado: PipelineTicket) => (await apiClient.patch(`${base}/${id}/mover`, { pipeline_estado })).data,
+  comentarios: async (id: number) => (await apiClient.get<{ data: ComentarioTicket[] }>(`${base}/${id}/comentarios`)).data.data,
+  comentar: async (id: number, texto: string) => (await apiClient.post<{ data: ComentarioTicket[] }>(`${base}/${id}/comentarios`, { texto })).data.data,
+  notificaciones: async () => (await apiClient.get<{ data: NotificacionTicket[] }>(`${base}/notificaciones`, { silenciarAviso: true })).data.data,
+  marcarLeido: async (id: number) => { await apiClient.post(`${base}/${id}/leido`, {}, { silenciarAviso: true }) },
   capturaBlob: async (url: string) => (await apiClient.get<Blob>(url.replace(/^\/api(?=\/)/, ''), { responseType: 'blob' })).data,
 }

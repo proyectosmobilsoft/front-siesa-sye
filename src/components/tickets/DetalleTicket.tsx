@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Ticket } from '@/api/tickets'
 import { CapturaProtegida } from './CapturaProtegida'
+import { ComentariosTicket } from './ComentariosTicket'
 
 const rotulo = (valor: string) => valor.replace(/_/g, ' ')
 const fecha = (valor: string) => new Date(valor).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'medium' })
@@ -37,6 +38,7 @@ export function InfoTicket({ ticket }: { ticket: Ticket }) {
       {extra.map(([clave, valor]) => <Fila key={clave} etiqueta={clave}>{valor}</Fila>)}
     </dl>
     {!!ticket.capturas?.length && <div className="flex flex-wrap gap-2">{ticket.capturas.map(c => <CapturaProtegida key={c.id} captura={c} grande />)}</div>}
+    <ComentariosTicket ticketId={ticket.id} />
   </div>
 }
 
