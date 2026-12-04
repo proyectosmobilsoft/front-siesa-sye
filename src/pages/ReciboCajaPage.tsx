@@ -62,10 +62,10 @@ interface ReciboCaja {
   /** Valor de las facturas cruzadas, antes de descuento PP. */
   valor_facturas?: number
   descuento_pp?: number
-}
-
   /** Facturas que cruza el recibo (tipo y número). */
   Facturas?: { Tipo: string; Numero: number }[]
+}
+
 interface FilaResumenGeneral {
   id_co: string
   origen: 'APP' | 'SIESA'
