@@ -108,6 +108,20 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
   const [seleccionManual, setSeleccionManual] = useState<{ key: string; ids: number[] } | null>(null)
   const confirmacionesIds = seleccionManual?.key === seleccionKey ? seleccionManual.ids : seleccionAuto
   const totalConfirmado = disponiblesOrdenadas.filter(row => confirmacionesIds.includes(row.id)).reduce((sum, row) => sum + (Number(row.valor) || 0), 0)
+  // Saldo a favor (INC-7): se elige entre lo que la cajera ya aprobó para este cliente; el API cruza sus anticipos
+  const totalSaldo = pagos.filter(p => p.codigo === 'SD' && p.valor > 0).reduce((sum, p) => sum + p.valor, 0)
+  const requiereSaldo = Boolean(cliente && pagos.some(p => p.codigo === 'SD'))
+  const saldoDisponible = useQuery({ queryKey: ['transferencias-confirmacion', 'disponibles-saldo', cliente?.f9740_id], queryFn: () => transferenciasConfirmacionApi.disponibles(cliente!.f9740_id, 'SALDO'), enabled: requiereSaldo, retry: false })
+  const saldoOrdenado = useMemo(() => [...(saldoDisponible.data ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id), [saldoDisponible.data])
+  const saldoAuto = useMemo(() => {
+    let suma = 0
+    return saldoOrdenado.filter(row => { if (suma >= totalSaldo - 1) return false; suma += Number(row.valor) || 0; return true }).map(row => row.id)
+  }, [saldoOrdenado, totalSaldo])
+  const saldoKey = `${cliente?.f9740_id ?? ''}:${totalSaldo}:${saldoOrdenado.map(row => `${row.id}:${row.valor}`).join(',')}`
+  const [saldoManual, setSaldoManual] = useState<{ key: string; ids: number[] } | null>(null)
+  const saldoIds = saldoManual?.key === saldoKey ? saldoManual.ids : saldoAuto
+  const totalSaldoElegido = saldoOrdenado.filter(row => saldoIds.includes(row.id)).reduce((sum, row) => sum + (Number(row.valor) || 0), 0)
+  const saldoCuadra = Math.abs(totalSaldoElegido - totalSaldo) <= 1
   const seleccionadas = useMemo(() => facturas.filter(f => f.seleccionada && f.valor > 0), [facturas])
   const cambio = () => { intento.current = null; setError(''); setExito('') }
   const reset = () => {
@@ -115,7 +129,7 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
     setBusqueda(''); setCliente(null); setFacturas([]); setPagina(1); setMasFacturas(false); setSoportesEnvio([])
     setDescuentos({}); setDescuentosManuales({}); setPagos([]); setEditados(new Set())
     setObservacion(''); setNotasManual(null); setCo(coInicial(centroOperacionActivo)); setEncabezadoManual(false)
-    setSeleccionManual(null)
+    setSeleccionManual(null); setSaldoManual(null)
   }
   const cargarFacturas = async (id: number, page: number, acumular = false) => {
     const version = ++facturasVersion.current
@@ -148,7 +162,7 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
     setPagos([]); setEditados(new Set()); setObservacion(''); setNotasManual(null)
     setMasFacturas(false); setCargandoFacturas(false); setCargandoDescuentos(false)
     setCo(coInicial(centroOperacionActivo)); setEncabezadoManual(false)
-    setSeleccionManual(null)
+    setSeleccionManual(null); setSaldoManual(null)
   }
   const elegirClienteRef = useRef<(c: Client) => void>(() => {})
   const elegirCliente = (c: Client) => {
@@ -248,7 +262,7 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
     // Tocó la parte automática: queda como texto libre hasta que vuelva a la sugerencia
     setNotasManual(valor)
   }
-  const faltantes = [!cliente && 'Cliente', !facturasValidas && 'Al menos 1 factura', coFacturas.length > 1 && 'Facturas de distintos C.O. (haz un recibo por C.O.)', !descuentosValidos && 'El descuento debe ser mayor o igual a 0 y menor que el valor de la factura', !pagosValidos && 'Pagos válidos', !(notasManual !== null ? notasManual : observacion).trim() && 'Observación', notasFinal.length > 255 && 'Las notas superan 255 caracteres', cargandoDescuentos && 'Esperando descuento financiero', totales.clasificacion.tipo === 'faltanteExcesivo' && `Faltante supera el límite de ${formatters.currency(parametros.limite)}`, requiereConfirmacion && (disponibles.isLoading || disponibles.isFetching || disponibles.isError || totalConfirmado < totalTransferencia - 1) && 'Transferencia sin confirmación aprobada'].filter((v): v is string => !!v)
+  const faltantes = [!cliente && 'Cliente', !facturasValidas && 'Al menos 1 factura', coFacturas.length > 1 && 'Facturas de distintos C.O. (haz un recibo por C.O.)', !descuentosValidos && 'El descuento debe ser mayor o igual a 0 y menor que el valor de la factura', !pagosValidos && 'Pagos válidos', !(notasManual !== null ? notasManual : observacion).trim() && 'Observación', notasFinal.length > 255 && 'Las notas superan 255 caracteres', cargandoDescuentos && 'Esperando descuento financiero', totales.clasificacion.tipo === 'faltanteExcesivo' && `Faltante supera el límite de ${formatters.currency(parametros.limite)}`, requiereConfirmacion && (disponibles.isLoading || disponibles.isFetching || disponibles.isError || totalConfirmado < totalTransferencia - 1) && 'Transferencia sin confirmación aprobada', requiereSaldo && (saldoDisponible.isLoading || saldoDisponible.isFetching || saldoDisponible.isError || !saldoCuadra) && 'Saldo a favor sin aprobación de la cajera por ese valor'].filter((v): v is string => !!v)
   const confirmarCreacion = (numeroRc: string | number) => {
     const suma = (codigo: PagoRC['codigo']) => redondear(pagos.filter(p => p.codigo === codigo && p.valor > 0).reduce((total, p) => total + p.valor, 0))
     const dejado = { efectivo: suma('EFE'), debito: suma('TD'), credito: suma('TC') }
@@ -315,6 +329,7 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
         const payload = armarPayloadRC({ clienteId: cliente.f9740_id, facturas, descuentos: descuentosEfectivos, aplicar, pagos, parametros, observacion: notasManual?.trim() || observacion, usuario: sesion?.usuario ?? '?', co, caja, consecutivo, ahora: new Date() })
         if (notasManual !== null) payload.p_notas = notasManual.trim()
         if (requiereConfirmacion) payload.p_confirmaciones_transferencia = confirmacionesIds
+        if (requiereSaldo) payload.p_confirmaciones_saldo = saldoIds
         intento.current = { key: crypto.randomUUID(), payload }
       }
       const actual = intento.current
@@ -379,6 +394,18 @@ export function NuevoReciboTab({ onCreated, nitInicial }: { onCreated: () => voi
           {!cliente ? <p className="text-sm text-muted-foreground">Elige un cliente para registrar el pago.</p> :
             <MediosPago pagos={pagos} editados={editados} cuentas={bancos.data ?? []}
               onChange={cambiarPago} onAdd={agregarPago} onRemove={quitarPago} />}
+          {requiereSaldo && <div className="mt-2 rounded-lg border border-border p-2">
+            <h3 className="text-xs font-semibold">Saldo a favor aprobado del cliente</h3>
+            {saldoDisponible.isFetching && <Cargando compacto texto="Consultando saldo aprobado" />}
+            {saldoDisponible.isError && <p className="mt-2 text-xs text-destructive">No se pudo consultar el saldo aprobado.</p>}
+            {!saldoDisponible.isFetching && !saldoDisponible.isError && saldoOrdenado.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No hay saldo a favor aprobado para este cliente. La cajera debe aprobarlo primero en <Link className="text-primary underline" to="/tesoreria/confirmacion-transferencias">confirmación de transferencias</Link>.</p>}
+            <div className="mt-2 max-h-28 space-y-1 overflow-y-auto">{saldoOrdenado.map(row => <label key={row.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-1.5 text-xs">
+              <input type="checkbox" className="mt-1" checked={saldoIds.includes(row.id)} onChange={() => { cambio(); setSaldoManual({ key: saldoKey, ids: saldoIds.includes(row.id) ? saldoIds.filter(id => id !== row.id) : [...saldoIds, row.id] }) }} />
+              <span className="min-w-0 flex-1">{formatters.dateOnly(row.created_at)} · Solicitud #{row.id}<span className="block text-xs text-muted-foreground">Aprobó {row.revisado_by_usuario || '—'}</span></span>
+              <span className="text-right font-semibold tabular-nums">{formatters.currency(Number(row.valor) || 0)}</span>
+            </label>)}</div>
+            <p className={`mt-2 text-right text-xs tabular-nums ${saldoCuadra ? 'text-foreground' : 'text-destructive'}`}>Seleccionado {formatters.currency(totalSaldoElegido)} / Saldo a favor {formatters.currency(totalSaldo)}</p>
+          </div>}
           {requiereConfirmacion && <div className="mt-2 rounded-lg border border-border p-2">
             <h3 className="text-xs font-semibold">Transferencias aprobadas del cliente</h3>
             {disponibles.isFetching && <Cargando compacto texto="Consultando confirmaciones" />}

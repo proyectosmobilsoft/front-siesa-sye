@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, Landmark, X } from 'lucide-react'
+import { Banknote, CreditCard, Landmark, Wallet, X } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { CuentaBancariaConfig } from '@/api/maestroCuentasBancarias'
 import type { PagoRC } from '@/utils/reciboCajaCalculos'
@@ -14,6 +14,7 @@ const METODOS: { codigo: Codigo; label: string; icon: ComponentType<{ className?
   { codigo: 'CG1', label: 'Transferencia', icon: Landmark },
   { codigo: 'TD', label: 'Tarjeta débito', icon: CreditCard },
   { codigo: 'TC', label: 'Tarjeta crédito', icon: CreditCard },
+  { codigo: 'SD', label: 'Saldo a favor', icon: Wallet },
 ]
 const etiqueta = (codigo: Codigo) => METODOS.find(m => m.codigo === codigo)?.label ?? codigo
 

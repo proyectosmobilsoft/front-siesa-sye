@@ -93,7 +93,7 @@ export const transferenciasConfirmacionApi = {
     (await apiClient.get<{ success: boolean; data: ConfirmacionTransferencia[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(base, { params })).data,
   resumen: async () => (await apiClient.get<{ data: ResumenTransferencias }>(`${base}/resumen`)).data.data,
   pendientesAlarma: async () => (await apiClient.get<{ success: boolean; data: PendientesAlarma }>(`${base}/pendientes-alarma`)).data.data,
-  disponibles: async (rowid_tercero: number) => (await apiClient.get<{ data: ConfirmacionTransferencia[] }>(`${base}/disponibles`, { params: { rowid_tercero } })).data.data,
+  disponibles: async (rowid_tercero: number, tipo?: 'SALDO') => (await apiClient.get<{ data: ConfirmacionTransferencia[] }>(`${base}/disponibles`, { params: { rowid_tercero, tipo } })).data.data,
   misPendientes: async (estado?: EstadoTransferencia) => (await apiClient.get<{ data: MiRcPendiente[] }>(`${base}/mis-pendientes`, { params: estado ? { estado } : undefined })).data.data,
   detalle: async (id: number) => (await apiClient.get<{ data: DetalleConfirmacion }>(`${base}/${id}`)).data.data,
   crearRcPendiente: async (payload: Record<string, unknown>, soportes: File[]) => {
