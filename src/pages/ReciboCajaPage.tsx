@@ -949,105 +949,134 @@ function RcConductorFilas({ rc: rcRecibido, loading, conductorNombre, entregas =
     return <tr><td colSpan={columnas} className="bg-muted/20 px-8 py-6 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">Sin RC para mostrar</td></tr>
   }
 
-  const celda = 'bg-muted/20 px-4 py-2 text-right'
   const guion = <span className="text-muted-foreground">—</span>
   const fechaEntrega = (iso: string) => new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })
+  const th = 'whitespace-nowrap px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground'
+  const td = 'px-3 py-2 align-top'
+  const monto = (valor: number, clase?: string) => <td className={cn(td, 'text-right', clase)}><MontoAlineado value={valor} alinear="derecha" /></td>
 
   return (
     <>
-      {rc.length > 0 && (
-        <tr>
-          <td colSpan={columnas} className="bg-muted/20 px-4 pt-3">
-            <div className="flex justify-end">
-              <BotonPdfRCs
-                compacto
-                etiqueta={`PDF de los RC de ${conductorNombre}`}
-                titulo="Un solo PDF con los RC de este conductor (sin anulados), cada uno con sus confirmaciones de transferencia"
-                obtenerRowids={() => [...rc].filter((r) => r.Estado !== 2).sort((a, b) => Number(a.Numero) - Number(b.Numero)).map((r) => r.Rowid)}
-              />
-            </div>
-          </td>
-        </tr>
-      )}
-      {rc.map((r) => {
-        const facturas = r.Facturas ?? []
-        const factura = facturas.length > 0 ? facturas.map((f) => `${(f.Tipo || '').trim().toUpperCase()} ${f.Numero}`).join(', ') : '—'
-        const descuentoFinanciero = facturas.reduce((total, f) => total + (f.Descuento_Pp || 0), 0)
-        const totalRecaudado = (r.efectivo ?? 0) + (r.consignacion ?? 0) + (r.tarjeta_credito ?? 0) + (r.tarjeta_debito ?? 0)
-        const valorFacturas = facturas.reduce((total, f) => total + (f.Valor_Aplicado || 0), 0)
-
-        return (
-          <tr key={r.Rowid} className="border-t border-border/30 hover:bg-muted/30">
-            <td colSpan={2} className="bg-muted/20 py-2 pl-14 pr-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="flex items-center gap-1 font-semibold text-primary"><Hash className="h-3 w-3" />{(r.Tipo_Docto || 'RC').trim()}#{r.Numero}</span>
-                    {facturas.length > 1 ? (
-                      <Button variant="ghost" size="sm" className="nu-btn nu-btn-soft h-6 px-2 text-[10px]" onClick={() => setReciboFacturas(r)}>
-                        Ver {facturas.length} facturas
-                      </Button>
-                    ) : facturas.length === 0 && r.Notas ? (
-                      <span className="truncate italic text-muted-foreground" title={`Según notas del RC: ${r.Notas}`}>{r.Notas.toUpperCase()}</span>
-                    ) : (
-                      <span className="text-muted-foreground">{factura}</span>
-                    )}
-                    <span className="tabular-nums text-muted-foreground">· {formatters.dateOnly(r.Fecha)} · C.O. {r['C.O.']}</span>
-                  </div>
-                  <div className="truncate font-medium" title={r.Tercero_Nombre}>{r.Tercero_Nombre}</div>
-                </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5">
-                  <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', estadoBadgeNum(r.Estado))}>
-                    {r.Estado === 1 ? 'Aprobado' : r.Estado === 2 ? 'Anulado' : 'En proceso'}
-                  </span>
-                  <BotonPdfRC rowid={r.Rowid} />
-                  <FotosRcBoton evidencia={evidencias.get(r.Rowid)} numero={r.Numero} />
-                </span>
+      <tr>
+        <td colSpan={columnas} className="bg-muted/20 px-3 py-3 sm:pl-14">
+          {rc.length > 0 && (
+            <div className="overflow-x-auto rounded-lg border border-border bg-card">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Recibos de caja ({rc.length})</span>
+                <BotonPdfRCs
+                  compacto
+                  etiqueta={`PDF de los RC de ${conductorNombre}`}
+                  titulo="Un solo PDF con los RC de este conductor (sin anulados), cada uno con sus confirmaciones de transferencia"
+                  obtenerRowids={() => [...rc].filter((r) => r.Estado !== 2).sort((a, b) => Number(a.Numero) - Number(b.Numero)).map((r) => r.Rowid)}
+                />
               </div>
-            </td>
-            <td className={celda}><MontoAlineado value={r.efectivo ?? 0} alinear="derecha" /></td>
-            <td className={celda}><MontoAlineado value={r.consignacion ?? 0} alinear="derecha" /></td>
-            {tieneTarjetaDebito && <td className={cn(celda, 'text-sky-600 dark:text-sky-400')}><MontoAlineado value={r.tarjeta_debito ?? 0} alinear="derecha" /></td>}
-            {tieneTarjetaCredito && <td className={cn(celda, 'text-violet-600 dark:text-violet-400')}><MontoAlineado value={r.tarjeta_credito ?? 0} alinear="derecha" /></td>}
-            <td className={cn(celda, 'text-red-600 dark:text-red-400')}><MontoAlineado value={descuentoFinanciero} alinear="derecha" /></td>
-            <td className={cn(celda, 'font-semibold')}><MontoAlineado value={totalRecaudado} alinear="derecha" /></td>
-            <td className={celda}>{facturas.length > 0 ? <MontoAlineado value={valorFacturas} alinear="derecha" /> : guion}</td>
-          </tr>
-        )
-      })}
-      {entregas.map((e) => (
-        <tr key={`entrega-${e.id}`} className="border-t border-border/30 hover:bg-muted/30">
-          <td colSpan={2} className="bg-muted/20 py-2 pl-14 pr-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400"><Truck className="h-3 w-3" />Entrega</span>
-                  <span className="text-muted-foreground">{`${(e.prefijo_docto ?? '').trim()} ${e.numero_factura ?? e.rowid_factura}`.trim()}</span>
-                  <span className="tabular-nums text-muted-foreground">· {fechaEntrega(e.entrega_at)} · C.O. {e.id_co}</span>
-                </div>
-                <div className="truncate font-medium" title={e.cliente_nombre ?? undefined}>{e.cliente_nombre ?? `Cliente #${e.rowid_tercero}`}</div>
-                <div className="flex items-center gap-2 truncate text-[10px] text-muted-foreground">
-                  <span className="truncate">Recibió: {e.receptor_nombre ?? '—'}</span>
-                  <FotosEntregaBoton entrega={e} />
-                </div>
-              </div>
-              <span
-                className="shrink-0 rounded-full border border-indigo-500/20 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-400"
-                title={e.pagada ? 'Ya se pagó después de la entrega' : 'Se entregó sin recibo de caja: queda por cobrar'}
-              >
-                Entregado sin RC{e.pagada ? ' · pagada' : ''}
-              </span>
+              <table className="w-full min-w-[820px] text-xs">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className={cn(th, 'text-left')}>Recibo</th>
+                    <th className={cn(th, 'text-left')}>Cliente</th>
+                    <th className={cn(th, 'text-left')}>Facturas</th>
+                    <th className={cn(th, 'text-left')}>Fecha</th>
+                    <th className={cn(th, 'text-left')}>Estado</th>
+                    <th className={cn(th, 'text-right')}>Efectivo</th>
+                    <th className={cn(th, 'text-right')}>Transf.</th>
+                    {tieneTarjetaDebito && <th className={cn(th, 'text-right')}>T. Débito</th>}
+                    {tieneTarjetaCredito && <th className={cn(th, 'text-right')}>T. Crédito</th>}
+                    <th className={cn(th, 'text-right')}>Desc. fin.</th>
+                    <th className={cn(th, 'text-right')}>Recaudado</th>
+                    <th className={cn(th, 'text-right')}>Valor facturas</th>
+                    <th className={th} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rc.map((r) => {
+                    const facturas = r.Facturas ?? []
+                    const descuentoFinanciero = facturas.reduce((total, f) => total + (f.Descuento_Pp || 0), 0)
+                    const totalRecaudado = (r.efectivo ?? 0) + (r.consignacion ?? 0) + (r.tarjeta_credito ?? 0) + (r.tarjeta_debito ?? 0)
+                    const valorFacturas = facturas.reduce((total, f) => total + (f.Valor_Aplicado || 0), 0)
+                    return (
+                      <tr key={r.Rowid} className="border-t border-border/50 hover:bg-muted/30">
+                        <td className={cn(td, 'whitespace-nowrap')}>
+                          <span className="inline-flex items-center gap-1 font-semibold text-primary"><Hash className="h-3 w-3" />{(r.Tipo_Docto || 'RC').trim()}#{r.Numero}</span>
+                          <div className="text-[10px] text-muted-foreground">C.O. {r['C.O.']}</div>
+                        </td>
+                        <td className={cn(td, 'max-w-[240px]')}><div className="line-clamp-2 font-medium" title={r.Tercero_Nombre}>{r.Tercero_Nombre}</div></td>
+                        <td className={td}>
+                          {facturas.length > 0 ? (
+                            <div className="space-y-0.5 tabular-nums">
+                              {facturas.map((f) => <div key={f.Rowid}>{(f.Tipo || '').trim().toUpperCase()} {f.Numero}</div>)}
+                              {facturas.length > 1 && <button type="button" className="text-[10px] font-semibold text-primary hover:underline" onClick={() => setReciboFacturas(r)}>Ver valores</button>}
+                            </div>
+                          ) : r.Notas ? <span className="italic text-muted-foreground" title={`Según notas del RC: ${r.Notas}`}>{r.Notas.toUpperCase()}</span> : guion}
+                        </td>
+                        <td className={cn(td, 'whitespace-nowrap tabular-nums')}>{formatters.dateOnly(r.Fecha)}</td>
+                        <td className={td}>
+                          <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', estadoBadgeNum(r.Estado))}>
+                            {r.Estado === 1 ? 'Aprobado' : r.Estado === 2 ? 'Anulado' : 'En proceso'}
+                          </span>
+                        </td>
+                        {monto(r.efectivo ?? 0)}
+                        {monto(r.consignacion ?? 0)}
+                        {tieneTarjetaDebito && monto(r.tarjeta_debito ?? 0, 'text-sky-600 dark:text-sky-400')}
+                        {tieneTarjetaCredito && monto(r.tarjeta_credito ?? 0, 'text-violet-600 dark:text-violet-400')}
+                        {monto(descuentoFinanciero, 'text-red-600 dark:text-red-400')}
+                        {monto(totalRecaudado, 'font-semibold')}
+                        <td className={cn(td, 'text-right')}>{facturas.length > 0 ? <MontoAlineado value={valorFacturas} alinear="derecha" /> : guion}</td>
+                        <td className={td}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <BotonPdfRC rowid={r.Rowid} />
+                            <FotosRcBoton evidencia={evidencias.get(r.Rowid)} numero={r.Numero} />
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
-          </td>
-          <td className={celda}>{guion}</td>
-          <td className={celda}>{guion}</td>
-          {tieneTarjetaDebito && <td className={celda}>{guion}</td>}
-          {tieneTarjetaCredito && <td className={celda}>{guion}</td>}
-          <td className={celda}>{guion}</td>
-          <td className={celda}>{guion}</td>
-          <td className={celda}><MontoAlineado value={e.valor} alinear="derecha" /></td>
-        </tr>
-      ))}
+          )}
+          {entregas.length > 0 && (
+            <div className={cn('overflow-x-auto rounded-lg border border-border bg-card', rc.length > 0 && 'mt-3')}>
+              <div className="flex items-center gap-1.5 border-b border-border px-3 py-2 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <Truck className="h-3.5 w-3.5" />Entregadas sin recibo de caja ({entregas.length})
+              </div>
+              <table className="w-full min-w-[640px] text-xs">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className={cn(th, 'text-left')}>Factura</th>
+                    <th className={cn(th, 'text-left')}>Cliente</th>
+                    <th className={cn(th, 'text-left')}>Entrega</th>
+                    <th className={cn(th, 'text-left')}>Recibió</th>
+                    <th className={cn(th, 'text-left')}>Estado</th>
+                    <th className={cn(th, 'text-right')}>Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entregas.map((e) => (
+                    <tr key={`entrega-${e.id}`} className="border-t border-border/50 hover:bg-muted/30">
+                      <td className={cn(td, 'whitespace-nowrap font-semibold tabular-nums')}>{`${(e.prefijo_docto ?? '').trim()} ${e.numero_factura ?? e.rowid_factura}`.trim()}</td>
+                      <td className={cn(td, 'max-w-[240px]')}><div className="line-clamp-2 font-medium" title={e.cliente_nombre ?? undefined}>{e.cliente_nombre ?? `Cliente #${e.rowid_tercero}`}</div></td>
+                      <td className={cn(td, 'whitespace-nowrap tabular-nums')}>{fechaEntrega(e.entrega_at)} · C.O. {e.id_co}</td>
+                      <td className={td}>
+                        <div className="flex items-center gap-2"><span>{e.receptor_nombre ?? '—'}</span><FotosEntregaBoton entrega={e} /></div>
+                      </td>
+                      <td className={td}>
+                        <span
+                          className="rounded-full border border-indigo-500/20 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-400"
+                          title={e.pagada ? 'Ya se pagó después de la entrega' : 'Se entregó sin recibo de caja: queda por cobrar'}
+                        >
+                          {e.pagada ? 'Pagada' : 'Por cobrar'}
+                        </span>
+                      </td>
+                      <td className={cn(td, 'text-right')}><MontoAlineado value={e.valor} alinear="derecha" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </td>
+      </tr>
       <tr className="h-0">
         <td colSpan={columnas} className="p-0">
           <Modal
