@@ -43,7 +43,33 @@ interface ParametrosReciboCajaResponse {
   data: ParametrosReciboCaja
 }
 
+export interface EvidenciaRC {
+  rc_rowid: number
+  receptor_nombre: string | null
+  created_at: string
+  fotos: number[]
+}
+
 export const reciboCajaApi = {
+  getEvidencias: async (rowids: number[]): Promise<EvidenciaRC[]> => {
+    if (rowids.length === 0) return []
+    const lotes: number[][] = []
+    for (let i = 0; i < rowids.length; i += 500) lotes.push(rowids.slice(i, i + 500))
+    const respuestas = await Promise.all(lotes.map((lote) =>
+      apiClient.get<{ success: boolean; data: EvidenciaRC[] }>('/recibo-caja/evidencia', {
+        params: { rowids: lote.join(',') },
+        silenciarAviso: true,
+      })
+    ))
+    return respuestas.flatMap((respuesta) => respuesta.data.data)
+  },
+
+  /** La foto requiere sesión; liberar la URL con URL.revokeObjectURL. */
+  fotoEvidencia: async (fotoId: number): Promise<string> => {
+    const response = await apiClient.get<Blob>(`/recibo-caja/evidencia/fotos/${fotoId}/archivo`, { responseType: 'blob' })
+    return URL.createObjectURL(response.data)
+  },
+
   getPorUsuario: async (
     usuario: string,
     opts?: { fechaInicial?: string; fechaFinal?: string; tipo?: string }

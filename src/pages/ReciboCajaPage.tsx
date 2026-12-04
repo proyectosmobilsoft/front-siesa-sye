@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { CondicionPagoChip } from '@/components/asignacionCobro/CondicionPagoChip'
 import { ChevronLeft, ChevronRight, FileText, Hash, Search, RefreshCw, Receipt, Landmark, User, Wallet, Printer, FileSpreadsheet, FolderOpen, Building2, Layers, Truck } from 'lucide-react'
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { useSondeo } from '@/hooks/usePaginaVisible'
 import { Pestanas } from '@/components/ui/pestanas'
 import { apiClient } from '@/api/client'
-import { reciboCajaApi } from '@/api/reciboCaja'
+import { reciboCajaApi, type EvidenciaRC } from '@/api/reciboCaja'
 import { trasladoFondosApi } from '@/api/trasladoFondos'
 import type { CajaTraspaso, TrasladoFondosMov } from '@/api/types'
 import { ResumenConductoresDia, ResumenConductoresDiaItem, ReciboCajaUsuario } from '@/api/types'
@@ -32,6 +33,7 @@ import { FotosEntregaBoton } from '@/components/asignacionCobro/FotosEntregaBoto
 import { usePermiso } from '@/hooks/usePermiso'
 import { PERMISOS } from '@/config/permisos'
 import { BotonPdfRC } from '@/components/reciboCaja/BotonPdfRC'
+import { FotosRcBoton } from '@/components/reciboCaja/FotosRcBoton'
 import { BotonPdfRCs } from '@/components/reciboCaja/BotonPdfRCs'
 import { descargarExcel, type CeldaExcel, type HojaExcel } from '@/utils/exportarExcel'
 import { descargarPdf } from '@/utils/exportarPdf'
@@ -142,6 +144,19 @@ const money = (n: number) => MONEY.format(n)
 const hoyISO = () => new Date().toISOString().slice(0, 10)
 /** Fecha local (YYYY-MM-DD) de hace `dias` días, para el rango por defecto del historial de recibos. */
 const haceDiasIso = (dias: number) => { const d = new Date(); d.setDate(d.getDate() - dias); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+/** Una consulta por el conjunto de RC mostrado; si falla, las filas siguen sin botón de fotos. */
+const useEvidenciasRc = (rowids: number[]) => {
+  const ids = [...new Set(rowids)].sort((a, b) => a - b)
+  const consulta = useQuery({
+    queryKey: ['recibo-caja', 'evidencia', ids],
+    queryFn: () => reciboCajaApi.getEvidencias(ids),
+    enabled: ids.length > 0,
+    retry: false,
+    staleTime: 30_000,
+  })
+  return useMemo(() => new Map<number, EvidenciaRC>((consulta.isError ? [] : consulta.data ?? []).map((e) => [e.rc_rowid, e])), [consulta.data, consulta.isError])
+}
 
 const ESTADO_OPTIONS = [
   { value: 0, label: 'Todos los estados' },
@@ -925,6 +940,7 @@ function RcConductorFilas({ rc: rcRecibido, loading, conductorNombre, entregas =
 }) {
   const [reciboFacturas, setReciboFacturas] = useState<ReciboCajaUsuario | null>(null)
   const rc = rcRecibido ?? []
+  const evidencias = useEvidenciasRc(rc.map((r) => r.Rowid))
 
   if (loading) {
     return <tr><td colSpan={columnas} className="bg-muted/20 p-0"><Cargando compacto texto="Cargando RC" /></td></tr>
@@ -985,6 +1001,7 @@ function RcConductorFilas({ rc: rcRecibido, loading, conductorNombre, entregas =
                     {r.Estado === 1 ? 'Aprobado' : r.Estado === 2 ? 'Anulado' : 'En proceso'}
                   </span>
                   <BotonPdfRC rowid={r.Rowid} />
+                  <FotosRcBoton evidencia={evidencias.get(r.Rowid)} numero={r.Numero} />
                 </span>
               </div>
             </td>
@@ -1157,6 +1174,7 @@ function History(props: {
   // Medios de pago y estado no van en la tabla: salen en el panel derecho
   // al pasar el mouse por un recibo (queda el último señalado).
   const [reciboSeñalado, setReciboSeñalado] = useState<ReciboCaja | null>(null)
+  const evidencias = useEvidenciasRc(data.map((r) => r.Rowid))
   const columnas = ['Documento', 'Fecha', 'Cliente', 'Creado por', 'Versión app', 'C.O.', 'Desc. financiero', 'Total a pagar', 'PDF']
 
   return (
@@ -1300,7 +1318,12 @@ function History(props: {
                     </td>
                     <td className="px-4 py-3 text-right text-red-600 dark:text-red-400"><MontoAlineado value={r.descuento_pp ?? 0} alinear="derecha" /></td>
                     <td className="px-4 py-3 text-right"><MontoAlineado value={r.valor_facturas ?? 0} alinear="derecha" /></td>
-                    <td className="px-4 py-3 text-right"><BotonPdfRC rowid={r.Rowid} /></td>
+                    <td className="px-4 py-3 text-right">
+                      <span className="inline-flex items-center gap-1">
+                        <FotosRcBoton evidencia={evidencias.get(r.Rowid)} numero={r.Número} />
+                        <BotonPdfRC rowid={r.Rowid} />
+                      </span>
+                    </td>
                   </tr>
                 ))
               )}
