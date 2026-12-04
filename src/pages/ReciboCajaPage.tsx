@@ -203,13 +203,14 @@ export const ReciboCajaPage = () => {
 
   const [resumenConductores, setResumenConductores] = useState<ResumenConductoresDia | null>(null)
   const [loadingResumen, setLoadingResumen] = useState(false)
+  const [fechaConductoresDesde, setFechaConductoresDesde] = useState(hoyISO())
   const [fechaConductores, setFechaConductores] = useState(hoyISO())
 
   const fetchResumenConductores = async () => {
     setLoadingResumen(true)
     try {
       const res = await reciboCajaApi.getResumenConductoresDia({
-        fechaInicial: fechaConductores,
+        fechaInicial: fechaConductoresDesde,
         fechaFinal: fechaConductores,
       })
       setResumenConductores(res)
@@ -222,7 +223,7 @@ export const ReciboCajaPage = () => {
 
   // Tablero en tiempo real: cada 30 s mientras el tab Conductores esté a la vista (pausa si la página o el navegador
   // están ocultos y se pone al día al volver); al cambiar la fecha consulta de inmediato.
-  useSondeo(fetchResumenConductores, 30_000, { habilitado: tab === 'conductores', clave: fechaConductores })
+  useSondeo(fetchResumenConductores, 30_000, { habilitado: tab === 'conductores', clave: `${fechaConductoresDesde}|${fechaConductores}` })
 
   const handleConsultarGeneral = async () => {
     setCargandoGeneral(true)
@@ -512,8 +513,10 @@ export const ReciboCajaPage = () => {
             <TableroConductoresRC
               resumen={resumenConductores}
               loading={loadingResumen}
+              fechaDesde={fechaConductoresDesde}
+              onFechaDesdeChange={(f) => { setFechaConductoresDesde(f); if (f > fechaConductores) setFechaConductores(f) }}
               fecha={fechaConductores}
-              onFechaChange={setFechaConductores}
+              onFechaChange={(f) => { setFechaConductores(f); if (f < fechaConductoresDesde) setFechaConductoresDesde(f) }}
               onRefresh={fetchResumenConductores}
             />
           </div>
@@ -556,12 +559,16 @@ export const ReciboCajaPage = () => {
 function TableroConductoresRC({
   resumen,
   loading,
+  fechaDesde,
+  onFechaDesdeChange,
   fecha,
   onFechaChange,
   onRefresh,
 }: {
   resumen: ResumenConductoresDia | null
   loading: boolean
+  fechaDesde: string
+  onFechaDesdeChange: (fecha: string) => void
   fecha: string
   onFechaChange: (fecha: string) => void
   onRefresh: () => void
@@ -755,6 +762,16 @@ function TableroConductoresRC({
           <h2 className="text-sm font-bold text-foreground">RC por conductor ({conductores.length})</h2>
           <label className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
             <span className="sr-only">Fecha de los recibos</span>
+            <span>Desde</span>
+            <FechaInput
+              value={fechaDesde}
+              min={limites?.recibos_app ?? undefined}
+              max={hoyLocalIso()}
+              onChange={onFechaDesdeChange}
+              simple
+              className="w-[110px] gap-1.5 font-medium text-foreground"
+            />
+            <span>Hasta</span>
             <FechaInput
               value={fecha}
               min={limites?.recibos_app ?? undefined}
