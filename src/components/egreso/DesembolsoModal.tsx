@@ -40,11 +40,22 @@ export function DesembolsoModal({ anticipo, onClose, onSaved }: DesembolsoModalP
     if (guardando || !cajaElegida) return
     setGuardando(true)
     setError(null)
+    // La pestaña se abre antes de la petición para que el navegador no la bloquee como ventana emergente.
+    const ventana = window.open('', '_blank')
     try {
       const resultado = await anticiposOperativosApi.desembolsar(anticipo.id, cajaElegida.id_caja)
       aviso.exito(`Desembolsado: ${resultado.docto}`)
+      try {
+        const url = URL.createObjectURL(await anticiposOperativosApi.desembolsoPdf(anticipo.id))
+        if (ventana) ventana.location.href = url
+        setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000)
+      } catch {
+        ventana?.close()
+        aviso.error('Se desembolsó, pero no se pudo abrir el PDF del PCE')
+      }
       onSaved()
     } catch (err: unknown) {
+      ventana?.close()
       setError(mensajeError(err, 'No se pudo desembolsar el egreso'))
     } finally {
       setGuardando(false)

@@ -82,6 +82,12 @@ export const anticiposOperativosApi = {
     return response.data.data
   },
 
+  /** PDF del PCE generado al desembolsar. */
+  desembolsoPdf: async (id: number): Promise<Blob> => {
+    const response = await apiClient.get<Blob>(`/anticipos-operativos/solicitudes/${id}/desembolso-pdf`, { responseType: 'blob', silenciarAviso: true })
+    return new Blob([response.data], { type: 'application/pdf' })
+  },
+
   crear: async (payload: AnticipoOperativoCrearPayload): Promise<AnticipoOperativo> => {
     const response = await apiClient.post<{ success: boolean; data: AnticipoOperativo }>(
       '/anticipos-operativos/solicitudes', payload, { silenciarAviso: true }
