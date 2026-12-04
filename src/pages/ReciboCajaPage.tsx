@@ -64,6 +64,8 @@ interface ReciboCaja {
   descuento_pp?: number
 }
 
+  /** Facturas que cruza el recibo (tipo y número). */
+  Facturas?: { Tipo: string; Numero: number }[]
 interface FilaResumenGeneral {
   id_co: string
   origen: 'APP' | 'SIESA'
@@ -309,14 +311,14 @@ export const ReciboCajaPage = () => {
       await descargarExcel(`recibos_${hoyLocalIso()}`, [{
         nombre: 'Recibos',
         columnas: [
-          { titulo: 'Documento', clave: 'documento', ancho: 14 }, { titulo: 'Fecha', clave: 'fecha', ancho: 12 }, { titulo: 'Cliente', clave: 'cliente', ancho: 36 }, { titulo: 'NIT', clave: 'nit', ancho: 14 },
+          { titulo: 'Documento', clave: 'documento', ancho: 14 }, { titulo: 'Facturas', clave: 'facturas', ancho: 28 }, { titulo: 'Fecha', clave: 'fecha', ancho: 12 }, { titulo: 'Cliente', clave: 'cliente', ancho: 36 }, { titulo: 'NIT', clave: 'nit', ancho: 14 },
           { titulo: 'Creado por', clave: 'creadoPor', ancho: 22 }, { titulo: 'Origen', clave: 'origen', ancho: 10 }, { titulo: 'Versión app', clave: 'versionApp', ancho: 14 }, { titulo: 'C.O.', clave: 'co', ancho: 8 }, { titulo: 'Caja', clave: 'caja', ancho: 18 },
           { titulo: 'Efectivo', clave: 'efectivo', dinero: true }, { titulo: 'Transferencia', clave: 'transferencia', dinero: true },
           { titulo: 'T. Débito', clave: 'debito', dinero: true }, { titulo: 'T. Crédito', clave: 'credito', dinero: true },
           { titulo: 'Desc. financiero', clave: 'descuento', dinero: true }, { titulo: 'Total a pagar', clave: 'totalAPagar', dinero: true }, { titulo: 'Estado', clave: 'estado', ancho: 12 },
         ],
         filas: filtrados.map((r) => ({
-          documento: `${(r.Tipo_Docto || '').trim()} ${r.Número}`, fecha: formatters.dateOnly(r.Fecha), cliente: r.Razón_Social ?? '', nit: r.Id_tercero ?? '',
+          documento: `${(r.Tipo_Docto || '').trim()} ${r.Número}`, facturas: (r.Facturas ?? []).map((f) => `${(f.Tipo || '').trim().toUpperCase()} ${f.Numero}`).join(', '), fecha: formatters.dateOnly(r.Fecha), cliente: r.Razón_Social ?? '', nit: r.Id_tercero ?? '',
           creadoPor: r.Creado_Por ?? r.Usuario_Creacion ?? '', origen: r.Origen === 'APP' ? 'App' : r.Origen === 'SIESA' ? 'SIESA' : '', versionApp: r.Origen !== 'APP' ? '' : r.Version_App || (r.Version_App === '' ? 'Antigua' : 'Sin dato'), co: r['C.O.'], caja: r.Caja ?? '',
           efectivo: r.efectivo ?? 0, transferencia: r.consignacion ?? 0, debito: r.tarjeta_debito ?? 0, credito: r.tarjeta_credito ?? 0,
           descuento: r.descuento_pp ?? 0, totalAPagar: r.valor_facturas ?? 0, estado: r.Estado,
