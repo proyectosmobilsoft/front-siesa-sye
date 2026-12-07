@@ -553,7 +553,7 @@ export interface DispersionCatalogos {
   vehiculos: { id: number; placa: string; tipo_camion_id: number | null; redondear: boolean }[]
   tramos: { id: number; nombre: string; tipo_id: number | null }[]
   tipos: { id: number; nombre: string }[]
-  conductores: { id: number; nombre: string; maquinaria_cod: number | null; maquinaria_placa: string | null; tiene_tercero_siesa: boolean }[]
+  conductores: { id: number; nombre: string; maquinaria_cod: number | null; maquinaria_placa: string | null; siesa_nombre?: string | null; tercero_nombre?: string | null; tercero_nit?: string | null; tiene_tercero_siesa: boolean }[]
 }
 
 export interface PesoConductor {

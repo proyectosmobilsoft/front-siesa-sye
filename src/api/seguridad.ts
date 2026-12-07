@@ -38,6 +38,9 @@ export interface UsuarioMaster {
     ultimo_acceso: string | null
     siesa_rowid?: number | null
     siesa_nombre?: string | null
+    siesa_tercero_rowid?: number | null
+    tercero_nombre?: string | null
+    tercero_nit?: string | null
     /** Maquinaria asignada (solo roles con MODULO_CONDUCTOR) */
     maquinaria_cod?: number | null
     maquinaria_placa?: string | null
@@ -67,6 +70,12 @@ export interface SiesaUsuario {
     f552_ind_estado: number
 }
 
+export interface SiesaTercero {
+    rowid: number
+    nit: string
+    nombre: string
+}
+
 export interface CreateUsuarioMasterDto {
     usuario: string
     rol_id: number
@@ -82,6 +91,7 @@ export interface CreateUsuarioMasterDto {
     activo: boolean
     siesa_rowid?: number | null
     siesa_nombre?: string | null
+    siesa_tercero_rowid?: number | null
     maquinaria_cod?: number | null
     maquinaria_placa?: string | null
     maquinaria_categoria?: string | null
@@ -104,6 +114,7 @@ export interface UpdateUsuarioMasterDto {
     activo?: boolean
     siesa_rowid?: number | null
     siesa_nombre?: string | null
+    siesa_tercero_rowid?: number | null
     maquinaria_cod?: number | null
     maquinaria_placa?: string | null
     maquinaria_categoria?: string | null
@@ -426,6 +437,11 @@ export const seguridadApi = {
         const params: Record<string, any> = { activos }
         if (search?.trim()) params.search = search.trim()
         const response = await apiClient.get('/siesa-usuarios', { params })
+        return response.data
+    },
+
+    buscarSiesaTerceros: async (q: string): Promise<{ success: boolean; total: number; data: SiesaTercero[] }> => {
+        const response = await apiClient.get('/siesa-terceros', { params: { q: q.trim() } })
         return response.data
     },
 }

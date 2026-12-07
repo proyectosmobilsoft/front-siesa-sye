@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { seguridadApi, AuthRole, UsuarioMaster, SiesaUsuario, MaquinariaAsignada, rolTieneModuloConductor } from '@/api/seguridad'
+import { seguridadApi, AuthRole, UsuarioMaster, SiesaUsuario, SiesaTercero, MaquinariaAsignada, rolTieneModuloConductor } from '@/api/seguridad'
 import { paisesApi, Pais } from '@/api/paises'
 import { maquinariaApi, Maquinaria } from '@/api/maquinaria'
 import { ChevronDown, Loader2, CheckCircle2, XCircle, RefreshCw, Copy, Plus } from 'lucide-react'
@@ -128,6 +128,15 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
     const siesaRef = useRef<HTMLDivElement>(null)
     const siesaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+    const [terceroSearch, setTerceroSearch] = useState('')
+    const [terceroOptions, setTerceroOptions] = useState<SiesaTercero[]>([])
+    const [terceroLoading, setTerceroLoading] = useState(false)
+    const [terceroSelected, setTerceroSelected] = useState<SiesaTercero | null>(null)
+    const [terceroInicialRowid, setTerceroInicialRowid] = useState<number | null>(null)
+    const [showTerceroDropdown, setShowTerceroDropdown] = useState(false)
+    const terceroRef = useRef<HTMLDivElement>(null)
+    const terceroDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
     // Maquinaria asignada — se muestra bajo la misma condición que "Forma de pago"
     // (rol con MODULO_CONDUCTOR), porque solo aplica a conductores.
     // Un conductor puede tener VARIAS maquinarias y como máximo una "en uso",
@@ -202,6 +211,10 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                 setSiesaSearch('')
                 setSiesaOptions([])
                 setSiesaSelected(null)
+                setTerceroSearch('')
+                setTerceroOptions([])
+                setTerceroSelected(null)
+                setTerceroInicialRowid(null)
                 setMaqSearch('')
                 setMaqOptions([])
                 setMaqAsignadas([])
@@ -230,6 +243,20 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                 } else {
                     setSiesaSelected(null)
                     setSiesaSearch('')
+                }
+
+                if (user?.siesa_tercero_rowid) {
+                    setTerceroSelected({
+                        rowid: user.siesa_tercero_rowid,
+                        nit: user.tercero_nit || '',
+                        nombre: user.tercero_nombre || '',
+                    })
+                    setTerceroInicialRowid(user.siesa_tercero_rowid)
+                    setTerceroSearch('')
+                } else {
+                    setTerceroSelected(null)
+                    setTerceroInicialRowid(null)
+                    setTerceroSearch('')
                 }
 
                 // Maquinarias asignadas: el listado ya las trae en `maquinarias`.
@@ -301,6 +328,19 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                     f552_ind_estado: 1,
                 })
                 setSiesaSearch('')
+            }
+            if (fullUser?.siesa_tercero_rowid) {
+                setTerceroSelected({
+                    rowid: fullUser.siesa_tercero_rowid,
+                    nit: fullUser.tercero_nit || '',
+                    nombre: fullUser.tercero_nombre || '',
+                })
+                setTerceroInicialRowid(fullUser.siesa_tercero_rowid)
+                setTerceroSearch('')
+            } else if (fullUser && 'siesa_tercero_rowid' in fullUser) {
+                setTerceroSelected(null)
+                setTerceroInicialRowid(null)
+                setTerceroSearch('')
             }
             if (Array.isArray(fullUser?.maquinarias)) {
                 setMaqAsignadas(fullUser.maquinarias)
@@ -398,6 +438,41 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
             if (siesaDebounceRef.current) clearTimeout(siesaDebounceRef.current)
         }
     }, [siesaSearch, isOpen])
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (terceroRef.current && !terceroRef.current.contains(event.target as Node)) {
+                setShowTerceroDropdown(false)
+            }
+        }
+        document.addEventListener('mousedown', handleClickOutside)
+        return () => document.removeEventListener('mousedown', handleClickOutside)
+    }, [])
+
+    useEffect(() => {
+        if (terceroDebounceRef.current) clearTimeout(terceroDebounceRef.current)
+        if (!isOpen) return
+        const q = terceroSearch.trim()
+        if (q.length < 2) {
+            setTerceroOptions([])
+            setTerceroLoading(false)
+            return
+        }
+        terceroDebounceRef.current = setTimeout(async () => {
+            setTerceroLoading(true)
+            try {
+                const res = await seguridadApi.buscarSiesaTerceros(q)
+                setTerceroOptions(res.data || [])
+            } catch {
+                setTerceroOptions([])
+            } finally {
+                setTerceroLoading(false)
+            }
+        }, 300)
+        return () => {
+            if (terceroDebounceRef.current) clearTimeout(terceroDebounceRef.current)
+        }
+    }, [terceroSearch, isOpen])
 
     // Cerrar dropdown de maquinaria al hacer click fuera
     useEffect(() => {
@@ -618,6 +693,11 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                 payload.siesa_nombre = siesaNombreActual
             }
 
+            const terceroRowidActual = terceroSelected?.rowid ?? null
+            if (terceroRowidActual !== terceroInicialRowid) {
+                payload.siesa_tercero_rowid = terceroRowidActual
+            }
+
             // Maquinarias: igual que forma_pago, solo aplican a roles de conductor.
             // Si el rol dejó de serlo, se envía [] para limpiar las asignaciones.
             // Se manda siempre el array (el backend reemplaza el set completo);
@@ -666,6 +746,7 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                 activo: true,
                 siesa_rowid: siesaSelected?.f552_rowid ?? null,
                 siesa_nombre: siesaSelected?.f552_nombre ?? null,
+                ...(terceroSelected ? { siesa_tercero_rowid: terceroSelected.rowid } : {}),
                 maquinarias: rolTieneModuloConductor(rolSeleccionado) ? maqAsignadas : [],
             }
 
@@ -948,9 +1029,7 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                     roles con MODULO_CONDUCTOR. Con rol no conductor la fila queda
                     en 2 columnas para que el campo no se vea perdido a 1/3. */}
                 <SeccionTitulo>Vinculación y operación</SeccionTitulo>
-                <div
-                    className={`grid grid-cols-1 gap-5 ${rolTieneModuloConductor(rolSeleccionado) ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
-                >
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <div className="space-y-2" ref={siesaRef}>
                         <Etiqueta>Usuario de Siesa</Etiqueta>
                         <div className="relative">
@@ -1019,6 +1098,81 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                                 Vinculado · ID {siesaSelected.f552_rowid}
                             </p>
                         )}
+                    </div>
+                    <div className="space-y-2" ref={terceroRef}>
+                        <Etiqueta>Tercero de SIESA (cédula)</Etiqueta>
+                        <div className="relative">
+                            <Input
+                                placeholder="Buscar por cédula o nombre..."
+                                value={terceroSelected
+                                    ? [terceroSelected.nit, terceroSelected.nombre]
+                                          .filter(Boolean)
+                                          .join(' — ') || `ID ${terceroSelected.rowid}`
+                                    : terceroSearch}
+                                onChange={(e) => {
+                                    setTerceroSelected(null)
+                                    setTerceroSearch(e.target.value)
+                                    setShowTerceroDropdown(true)
+                                }}
+                                onFocus={() => setShowTerceroDropdown(true)}
+                                className="h-10 pr-8"
+                            />
+                            {terceroSelected && (
+                                <button
+                                    type="button"
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-muted"
+                                    title="Quitar tercero"
+                                    onClick={() => {
+                                        setTerceroSelected(null)
+                                        setTerceroSearch('')
+                                        setTerceroOptions([])
+                                    }}
+                                >
+                                    <XCircle className="h-4 w-4 text-muted-foreground" />
+                                </button>
+                            )}
+                            {!terceroSelected && terceroLoading && (
+                                <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+                            )}
+                            {showTerceroDropdown && !terceroSelected && (
+                                <div className="absolute left-0 right-0 z-50 mt-1 bg-background border border-input rounded-md shadow-lg max-h-60 overflow-auto">
+                                    {terceroLoading ? (
+                                        <div className="px-3 py-2 text-sm text-muted-foreground">Buscando...</div>
+                                    ) : terceroSearch.trim().length < 2 ? (
+                                        <div className="px-3 py-2 text-sm text-muted-foreground">
+                                            Escriba al menos 2 caracteres
+                                        </div>
+                                    ) : terceroOptions.length > 0 ? (
+                                        terceroOptions.map((t) => (
+                                            <div
+                                                key={t.rowid}
+                                                className="px-3 py-2 hover:bg-muted cursor-pointer text-sm"
+                                                onClick={() => {
+                                                    setTerceroSelected(t)
+                                                    setTerceroSearch('')
+                                                    setShowTerceroDropdown(false)
+                                                }}
+                                            >
+                                                <span className="font-medium">
+                                                    {[t.nit, t.nombre].filter(Boolean).join(' — ')}
+                                                </span>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="px-3 py-2 text-sm text-muted-foreground">Sin resultados</div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        {terceroSelected && (
+                            <p className="text-xs text-green-600 flex items-center gap-1">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {terceroSelected.nit ? `Vinculado · cédula ${terceroSelected.nit}` : `Vinculado · ID ${terceroSelected.rowid}`}
+                            </p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                            Persona a cuyo nombre sale el PLC. Si no se elige, se detecta solo por el usuario de SIESA.
+                        </p>
                     </div>
                     {rolTieneModuloConductor(rolSeleccionado) && (
                         <div className="space-y-2" ref={maqRef}>

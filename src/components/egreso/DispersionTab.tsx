@@ -346,7 +346,7 @@ export const DispersionTab = () => {
                             </Select>
                             {sinTerceroBorrador && (
                                 <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                                    Sin tercero SIESA: no podrá enviar su PLC a contabilidad.
+                                    Sin tercero SIESA: asígnalo en Maestros → Usuarios (campo Tercero de SIESA) para poder enviar su PLC a contabilidad.
                                 </span>
                             )}
                         </Campo>
