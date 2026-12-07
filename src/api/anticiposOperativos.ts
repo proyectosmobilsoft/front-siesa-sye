@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -12,6 +12,11 @@ export const anticiposOperativosApi = {
 
   dispersionCatalogos: async (): Promise<DispersionCatalogos> => {
     const response = await apiClient.get<{ success: boolean; data: DispersionCatalogos }>('/anticipos-operativos/dispersion/catalogos', { silenciarAviso: true })
+    return response.data.data
+  },
+
+  pesoConductor: async (id: number): Promise<PesoConductor> => {
+    const response = await apiClient.get<{ success: boolean; data: PesoConductor }>(`/anticipos-operativos/dispersion/peso-conductor/${id}`, { silenciarAviso: true })
     return response.data.data
   },
 

@@ -67,6 +67,7 @@ const TipoCamionModal = ({ isOpen, onClose, onSaved, tipo }: TipoCamionModalProp
     const isEditing = !!tipo
     const [nombre, setNombre] = useState(tipo?.nombre ?? '')
     const [pesoTon, setPesoTon] = useState(tipo != null ? String(tipo.peso_ton) : '')
+    const [redondear, setRedondear] = useState(tipo ? tipo.redondear !== false : true)
     const [estado, setEstado] = useState(tipo ? tipo.estado : true)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -89,6 +90,7 @@ const TipoCamionModal = ({ isOpen, onClose, onSaved, tipo }: TipoCamionModalProp
             const payload = {
                 nombre: nombre.trim(),
                 peso_ton: pesoNum,
+                redondear,
                 estado,
             }
 
@@ -165,6 +167,16 @@ const TipoCamionModal = ({ isOpen, onClose, onSaved, tipo }: TipoCamionModalProp
                         </div>
                     </div>
                 </div>
+
+                <label className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-sm">
+                    <input
+                        type="checkbox"
+                        checked={redondear}
+                        onChange={(e) => setRedondear(e.target.checked)}
+                        className="h-4 w-4 rounded border-input accent-primary"
+                    />
+                    <span className="font-medium text-foreground">Redondear toneladas hacia arriba</span>
+                </label>
 
                 <div className="flex justify-end gap-3 border-t pt-4">
                     <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
@@ -478,6 +490,7 @@ export const MaestroEgresosFijosPage = ({ tabExterna }: { tabExterna?: TabEgreso
 
     const refrescarTodo = () => {
         void queryClient.invalidateQueries({ queryKey: [...QUERY_BASE] })
+        void queryClient.invalidateQueries({ queryKey: ['anticipos-operativos', 'dispersion', 'catalogos'] })
     }
 
     const tiposFiltrados = useMemo(() => {
@@ -632,6 +645,7 @@ export const MaestroEgresosFijosPage = ({ tabExterna }: { tabExterna?: TabEgreso
                                 <tr className="border-b bg-muted/50">
                                     <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nombre</th>
                                     <th className="h-11 px-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Peso (ton)</th>
+                                    <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Redondea</th>
                                     <th className="h-11 px-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vehículos</th>
                                     <th className="h-11 px-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</th>
                                     <th className="h-11 px-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Acciones</th>
@@ -640,7 +654,7 @@ export const MaestroEgresosFijosPage = ({ tabExterna }: { tabExterna?: TabEgreso
                             <tbody>
                                 {tiposQuery.isLoading ? (
                                     <tr>
-                                        <td colSpan={5} className="h-32 text-center">
+                                        <td colSpan={6} className="h-32 text-center">
                                             <Cargando compacto texto="Cargando tipos de camión" />
                                         </td>
                                     </tr>
@@ -650,6 +664,15 @@ export const MaestroEgresosFijosPage = ({ tabExterna }: { tabExterna?: TabEgreso
                                             <td className="px-4 py-3.5 font-medium">{t.nombre}</td>
                                             <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold text-primary">
                                                 {formatters.number(t.peso_ton)} t
+                                            </td>
+                                            <td className="px-4 py-3.5">
+                                                <span
+                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                                        t.redondear ? badgeClass('blue') : 'bg-muted text-muted-foreground'
+                                                    }`}
+                                                >
+                                                    {t.redondear ? 'Sí' : 'No'}
+                                                </span>
                                             </td>
                                             <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono">
                                                 {t.vehiculos}
@@ -700,7 +723,7 @@ export const MaestroEgresosFijosPage = ({ tabExterna }: { tabExterna?: TabEgreso
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan={5} className="h-24 text-center text-muted-foreground">
+                                        <td colSpan={6} className="h-24 text-center text-muted-foreground">
                                             No se encontraron tipos de camión.
                                         </td>
                                     </tr>

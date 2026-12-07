@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ChevronRight, Edit2, Hash, ListChecks, Loader2, Plus, Send, Trash2, Truck, Users, X } from 'lucide-react'
 import { TrazabilidadEgreso } from './TrazabilidadEgreso'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
-import type { DispersionItemPayload } from '@/api/types'
+import type { DispersionItemPayload, PesoConductor } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { Combobox } from '@/components/ui/combobox'
 import { FechaInput } from '@/components/ui/fecha-input'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -75,6 +76,15 @@ export const DispersionTab = () => {
     const [errorForm, setErrorForm] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [enviando, setEnviando] = useState(false)
+    const [pesoCarga, setPesoCarga] = useState<PesoConductor | null>(null)
+    const [cargandoPeso, setCargandoPeso] = useState(false)
+    const toneladasManualRef = useRef(false)
+    const pesoReqRef = useRef(0)
+
+    const opcionesTramos = useMemo(
+        () => (catalogos.data?.tramos ?? []).map((t) => ({ value: String(t.id), label: t.nombre })),
+        [catalogos.data?.tramos]
+    )
 
     const egreso = egresos.data?.find((e) => String(e.id) === egresoId)
     // Tablero de dispersiones hechas: egresos con algo ya repartido; el elegido arriba se abre solo.
@@ -98,10 +108,68 @@ export const DispersionTab = () => {
         setBorrador((prev) => ({ ...prev, ...cambio }))
     }
 
+    const redondeaVehiculo = (vehiculoId: string) => {
+        const veh = catalogos.data?.vehiculos.find((v) => String(v.id) === vehiculoId)
+        return veh ? veh.redondear !== false : true
+    }
+
+    const cargarPeso = async (conductorId: string, vehiculoId: string) => {
+        const reqId = ++pesoReqRef.current
+        if (!conductorId) {
+            setPesoCarga(null)
+            setCargandoPeso(false)
+            return
+        }
+        setCargandoPeso(true)
+        try {
+            const data = await anticiposOperativosApi.pesoConductor(Number(conductorId))
+            if (pesoReqRef.current !== reqId) return
+            setPesoCarga(data)
+            if (!toneladasManualRef.current) {
+                const valor =
+                    data.kg != null && data.kg > 0 && data.toneladas != null
+                        ? String(redondeaVehiculo(vehiculoId) ? Math.ceil(data.toneladas) : data.toneladas)
+                        : ''
+                setBorrador((prev) => ({ ...prev, toneladas: valor }))
+            }
+        } catch {
+            if (pesoReqRef.current !== reqId) return
+            setPesoCarga({ kg: null, toneladas: null, facturas: [] })
+        } finally {
+            if (pesoReqRef.current === reqId) setCargandoPeso(false)
+        }
+    }
+
+    const limpiarPeso = () => {
+        pesoReqRef.current++
+        toneladasManualRef.current = false
+        setPesoCarga(null)
+        setCargandoPeso(false)
+    }
+
     const elegirConductor = (conductorId: string) => {
         const c = catalogos.data?.conductores.find((x) => String(x.id) === conductorId)
-        // El vehículo asignado al conductor se propone solo; se puede cambiar.
-        cambiarBorrador({ conductorId, ...(c?.maquinaria_cod ? { vehiculoId: String(c.maquinaria_cod) } : {}) })
+        const nuevoVehiculoId = c?.maquinaria_cod ? String(c.maquinaria_cod) : borrador.vehiculoId
+        toneladasManualRef.current = false
+        setPesoCarga(null)
+        cambiarBorrador({
+            conductorId,
+            ...(c?.maquinaria_cod ? { vehiculoId: String(c.maquinaria_cod) } : {}),
+            toneladas: '',
+        })
+        void cargarPeso(conductorId, nuevoVehiculoId)
+    }
+
+    const elegirVehiculo = (vehiculoId: string) => {
+        cambiarBorrador({ vehiculoId })
+        if (borrador.conductorId) {
+            void cargarPeso(borrador.conductorId, vehiculoId)
+        }
+    }
+
+    const editarToneladas = (toneladas: string) => {
+        toneladasManualRef.current = true
+        cambiarBorrador({ toneladas })
     }
 
     const elegirTramo = (tramoId: string) => {
@@ -128,18 +196,25 @@ export const DispersionTab = () => {
             setFilas((prev) => [...prev, { ...borrador, clave: ++contador }])
         }
         setBorrador(filaVacia())
+        limpiarPeso()
     }
 
     const iniciarEdicion = (fila: Fila) => {
         setErrorForm(null)
         setEditandoClave(fila.clave)
+        toneladasManualRef.current = true
+        setPesoCarga(null)
         setBorrador({ ...fila })
+        if (fila.conductorId) {
+            void cargarPeso(fila.conductorId, fila.vehiculoId)
+        }
     }
 
     const cancelarEdicion = () => {
         setErrorForm(null)
         setEditandoClave(null)
         setBorrador(filaVacia())
+        limpiarPeso()
     }
 
     const quitarFila = (clave: number) => {
@@ -202,6 +277,7 @@ export const DispersionTab = () => {
 
     const cat = catalogos.data!
     const sinTerceroBorrador = cat.conductores.find((c) => String(c.id) === borrador.conductorId)?.tiene_tercero_siesa === false
+    const redondeaBorrador = redondeaVehiculo(borrador.vehiculoId)
 
     return (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -275,7 +351,7 @@ export const DispersionTab = () => {
                             )}
                         </Campo>
                         <Campo etiqueta="Vehículo">
-                            <Select value={borrador.vehiculoId} onChange={(e) => cambiarBorrador({ vehiculoId: e.target.value })}>
+                            <Select value={borrador.vehiculoId} onChange={(e) => elegirVehiculo(e.target.value)}>
                                 <option value="">Selecciona…</option>
                                 {cat.vehiculos.map((v) => (
                                     <option key={v.id} value={v.id}>{v.placa}</option>
@@ -283,12 +359,14 @@ export const DispersionTab = () => {
                             </Select>
                         </Campo>
                         <Campo etiqueta="Tramo">
-                            <Select value={borrador.tramoId} onChange={(e) => elegirTramo(e.target.value)}>
-                                <option value="">Selecciona…</option>
-                                {cat.tramos.map((t) => (
-                                    <option key={t.id} value={t.id}>{t.nombre}</option>
-                                ))}
-                            </Select>
+                            <Combobox
+                                options={opcionesTramos}
+                                value={borrador.tramoId}
+                                onChange={elegirTramo}
+                                placeholder="Selecciona…"
+                                searchPlaceholder="Buscar tramo…"
+                                emptyText="Sin tramos coincidentes"
+                            />
                         </Campo>
                         <Campo etiqueta="Tipo de tramo" opcional>
                             <Select value={borrador.tipoTramoId} onChange={(e) => cambiarBorrador({ tipoTramoId: e.target.value })}>
@@ -308,9 +386,33 @@ export const DispersionTab = () => {
                             <Input
                                 inputMode="decimal"
                                 value={borrador.toneladas}
-                                onChange={(e) => cambiarBorrador({ toneladas: e.target.value })}
+                                onChange={(e) => editarToneladas(e.target.value)}
                                 placeholder="0"
                             />
+                            {borrador.conductorId && cargandoPeso && (
+                                <span className="text-[11px] text-muted-foreground">Consultando carga asignada…</span>
+                            )}
+                            {borrador.conductorId && !cargandoPeso && pesoCarga && (
+                                pesoCarga.kg == null ? (
+                                    <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                                        No se pudo consultar el peso en SIESA; ingrésalo manualmente.
+                                    </span>
+                                ) : pesoCarga.facturas.length === 0 ? (
+                                    <span className="text-[11px] text-muted-foreground">Sin facturas asignadas</span>
+                                ) : pesoCarga.kg > 0 && pesoCarga.toneladas != null ? (
+                                    <span className="text-[11px] leading-snug text-muted-foreground">
+                                        Carga asignada: {formatters.number(pesoCarga.kg)} kg ({formatters.number(pesoCarga.toneladas)} t) ·{' '}
+                                        {redondeaBorrador ? `redondeado a ${Math.ceil(pesoCarga.toneladas)} t` : 'sin redondeo'}
+                                        {pesoCarga.facturas.length <= 3 && (
+                                            <span className="block truncate text-[10px]">
+                                                {pesoCarga.facturas.map((f) => `${f.factura} (${formatters.number(f.peso_kg)} kg)`).join(', ')}
+                                            </span>
+                                        )}
+                                    </span>
+                                ) : (
+                                    <span className="text-[11px] text-muted-foreground">Carga asignada: 0 kg (0 t)</span>
+                                )
+                            )}
                         </Campo>
                         <Campo etiqueta="Valor a dispersar">
                             <Input

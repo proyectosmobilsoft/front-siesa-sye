@@ -550,10 +550,16 @@ export interface DocumentoEgreso {
 
 /** Catálogos del formulario de dispersión (vehículos y tramos vienen de Vehiman; conductores son usuarios de SYE). */
 export interface DispersionCatalogos {
-  vehiculos: { id: number; placa: string }[]
+  vehiculos: { id: number; placa: string; tipo_camion_id: number | null; redondear: boolean }[]
   tramos: { id: number; nombre: string; tipo_id: number | null }[]
   tipos: { id: number; nombre: string }[]
   conductores: { id: number; nombre: string; maquinaria_cod: number | null; maquinaria_placa: string | null; tiene_tercero_siesa: boolean }[]
+}
+
+export interface PesoConductor {
+  kg: number | null
+  toneladas: number | null
+  facturas: { factura: string; peso_kg: number }[]
 }
 
 /** Egreso desembolsado que se puede dispersar, con lo ya repartido y lo que queda. */

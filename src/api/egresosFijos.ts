@@ -17,6 +17,7 @@ export interface TipoCamion {
     id: number
     nombre: string
     peso_ton: number
+    redondear: boolean
     estado: boolean
     vehiculos: number
 }
@@ -31,6 +32,7 @@ export interface EgresosFijosCatalogos {
 export interface GuardarTipoCamionDto {
     nombre: string
     peso_ton: number
+    redondear: boolean
     estado: boolean
 }
 
