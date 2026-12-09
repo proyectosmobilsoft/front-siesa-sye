@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { type FormEvent, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ExternalLink, FileText, Image as ImagenIcono, Loader2, RefreshCw, Send, ThumbsUp, X } from 'lucide-react'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
-import type { Legalizacion } from '@/api/types'
+import type { Legalizacion, LegalizacionGasto } from '@/api/types'
 import { API_ORIGIN } from '@/config/api'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
@@ -42,6 +42,9 @@ export const LegalizacionesTab = () => {
     // Se guarda solo el id: el modal lee siempre la fila actual de la lista (no una copia vieja del clic).
     const [abiertaId, setAbiertaId] = useState<number | null>(null)
     const [foto, setFoto] = useState<string | null>(null)
+    const [rechazandoItem, setRechazandoItem] = useState<LegalizacionGasto | null>(null)
+    const [motivoItem, setMotivoItem] = useState('')
+    const [errorRechazoItem, setErrorRechazoItem] = useState<string | null>(null)
 
     const lista = useQuery({
         queryKey: ['anticipos-operativos', 'legalizaciones'],
@@ -81,6 +84,51 @@ export const LegalizacionesTab = () => {
             aviso.error(m || 'No se pudo completar la acción')
         },
     })
+
+    const rechazarItem = useMutation({
+        mutationFn: ({ id, motivo }: { id: number; motivo: string }) =>
+            anticiposOperativosApi.rechazarGastoLegalizacion(id, motivo),
+        onSuccess: () => {
+            aviso.exito('Ítem rechazado')
+            setRechazandoItem(null)
+            setMotivoItem('')
+            setErrorRechazoItem(null)
+            queryClient.invalidateQueries({ queryKey: ['anticipos-operativos', 'legalizaciones', abiertaId, 'gastos'] })
+            queryClient.invalidateQueries({ queryKey: ['anticipos-operativos', 'legalizaciones'] })
+        },
+        onError: (e: unknown) => {
+            const m = (e as { response?: { data?: { message?: string } } })?.response?.data?.message
+            setErrorRechazoItem(m || 'No se pudo rechazar el ítem')
+        },
+    })
+
+    const abrirRechazoItem = (gasto: LegalizacionGasto) => {
+        setRechazandoItem(gasto)
+        setMotivoItem('')
+        setErrorRechazoItem(null)
+    }
+
+    const cerrarRechazoItem = () => {
+        if (rechazarItem.isPending) return
+        setRechazandoItem(null)
+        setMotivoItem('')
+        setErrorRechazoItem(null)
+    }
+
+    const confirmarRechazoItem = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        const motivo = motivoItem.trim()
+        if (!rechazandoItem || !motivo || rechazarItem.isPending) return
+        setErrorRechazoItem(null)
+        rechazarItem.mutate({ id: rechazandoItem.id, motivo })
+    }
+
+    const puedeRechazarItem = Boolean(
+        abierta &&
+        (abierta.estado === 'POR APROBAR' || abierta.estado === 'REVISADO') &&
+        (puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION))
+    )
+    const totalColumnasGastos = puedeRechazarItem ? 6 : 5
 
     const fotoUrl = (ruta: string) => `${API_ORIGIN}/${ruta.replace(/^\//, '')}`
 
@@ -159,7 +207,7 @@ export const LegalizacionesTab = () => {
                 onClose={() => setAbierta(null)}
                 title={abierta ? `Legalización ${abierta.numero_anticipo ?? ''} · ${abierta.conductor}` : ''}
                 subtitle={abierta ? `${abierta.placa ?? 'Sin placa'} · dispersado ${formatters.currency(abierta.valor)}` : ''}
-                className="max-w-3xl"
+                className="max-w-4xl"
             >
                 {abierta && (
                     <div className="space-y-4">
@@ -177,31 +225,79 @@ export const LegalizacionesTab = () => {
                         )}
                         <div className="overflow-hidden rounded-lg border border-border">
                             <table className="w-full text-xs">
-                                <thead><tr className="bg-muted"><th className="px-3 py-2 text-left nu-th">Concepto</th><th className="px-3 py-2 text-left nu-th">Fecha</th><th className="px-3 py-2 text-right nu-th">Valor</th><th className="px-3 py-2 text-center nu-th">Soporte</th></tr></thead>
+                                <thead>
+                                    <tr className="bg-muted">
+                                        <th className="px-3 py-2 text-left nu-th">Concepto</th>
+                                        <th className="px-3 py-2 text-left nu-th">Fecha</th>
+                                        <th className="px-3 py-2 text-right nu-th">Valor</th>
+                                        <th className="px-3 py-2 text-center nu-th">Soporte</th>
+                                        <th className="px-3 py-2 text-left nu-th">Estado</th>
+                                        {puedeRechazarItem && <th className="px-3 py-2 text-right nu-th">Acción</th>}
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     {gastos.isLoading ? (
-                                        <tr><td colSpan={4} className="py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
+                                        <tr><td colSpan={totalColumnasGastos} className="py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
                                     ) : (gastos.data ?? []).length === 0 ? (
-                                        <tr><td colSpan={4} className="py-8 text-center text-muted-foreground">El conductor no registró gastos</td></tr>
+                                        <tr><td colSpan={totalColumnasGastos} className="py-8 text-center text-muted-foreground">El conductor no registró gastos</td></tr>
                                     ) : (
-                                        gastos.data!.map((g) => (
-                                            <tr key={g.id} className="border-t border-border/40">
-                                                <td className="px-3 py-2">{g.concepto || '—'}</td>
-                                                <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{formatters.dateOnly(g.created_at)}</td>
-                                                <td className="px-3 py-2 text-right font-mono">{formatters.currency(g.valor)}</td>
-                                                <td className="px-3 py-2 text-center">
-                                                    {g.ruta_foto ? (
-                                                        <button type="button" onClick={() => setFoto(fotoUrl(g.ruta_foto!))} className="text-primary hover:underline">
-                                                            <ImagenIcono className="inline h-4 w-4" />
-                                                        </button>
-                                                    ) : g.es_fijo ? (
-                                                        <span className="detail-badge detail-badge--info">Fijo</span>
-                                                    ) : (
-                                                        '—'
+                                        gastos.data!.map((g) => {
+                                            const esRechazado = g.estado_revision === 'RECHAZADO'
+                                            return (
+                                                <tr key={g.id} className={cn('border-t border-border/40', esRechazado && 'bg-red-500/[0.04]')}>
+                                                    <td className="px-3 py-2">{g.concepto || '—'}</td>
+                                                    <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{formatters.dateOnly(g.created_at)}</td>
+                                                    <td className="px-3 py-2 text-right font-mono">{formatters.currency(g.valor)}</td>
+                                                    <td className="px-3 py-2 text-center">
+                                                        {g.ruta_foto ? (
+                                                            <button type="button" onClick={() => setFoto(fotoUrl(g.ruta_foto!))} className="text-primary hover:underline">
+                                                                <ImagenIcono className="inline h-4 w-4" />
+                                                            </button>
+                                                        ) : g.es_fijo ? (
+                                                            <span className="detail-badge detail-badge--info">Fijo</span>
+                                                        ) : (
+                                                            '—'
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        {esRechazado ? (
+                                                            <div className="space-y-1">
+                                                                <span className="inline-block rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-400">
+                                                                    Rechazado
+                                                                </span>
+                                                                {g.motivo_rechazo && (
+                                                                    <p className="text-[11px] leading-snug text-red-700/90 dark:text-red-400/90">
+                                                                        {g.motivo_rechazo}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="inline-block rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                                Sin observaciones
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    {puedeRechazarItem && (
+                                                        <td className="whitespace-nowrap px-3 py-2 text-right">
+                                                            {!esRechazado ? (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    disabled={accion.isPending || rechazarItem.isPending}
+                                                                    className="h-7 px-2.5 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                                    onClick={() => abrirRechazoItem(g)}
+                                                                >
+                                                                    <X className="mr-1 h-3 w-3" />Rechazar ítem
+                                                                </Button>
+                                                            ) : (
+                                                                <span className="text-[11px] text-muted-foreground">—</span>
+                                                            )}
+                                                        </td>
                                                     )}
-                                                </td>
-                                            </tr>
-                                        ))
+                                                </tr>
+                                            )
+                                        })
                                     )}
                                 </tbody>
                             </table>
@@ -216,6 +312,38 @@ export const LegalizacionesTab = () => {
                             <div className="flex flex-wrap gap-2">{botones(abierta)}</div>
                         </div>
                     </div>
+                )}
+            </Modal>
+
+            <Modal isOpen={!!rechazandoItem} onClose={cerrarRechazoItem} title="Rechazar ítem" className="max-w-md">
+                {rechazandoItem && (
+                    <form onSubmit={confirmarRechazoItem} className="space-y-4">
+                        <p className="text-sm text-muted-foreground">
+                            {rechazandoItem.concepto || 'Sin concepto'} · <b className="font-mono text-foreground">{formatters.currency(rechazandoItem.valor)}</b>
+                        </p>
+                        <div className="space-y-1.5">
+                            <label htmlFor="motivo-rechazo-item" className="text-sm font-medium">Motivo del rechazo</label>
+                            <textarea
+                                id="motivo-rechazo-item"
+                                required
+                                value={motivoItem}
+                                onChange={(event) => setMotivoItem(event.target.value)}
+                                placeholder="Describe qué debe corregir el conductor en este gasto..."
+                                rows={3}
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                        </div>
+                        {errorRechazoItem && <p role="alert" className="text-sm text-destructive">{errorRechazoItem}</p>}
+                        <div className="flex justify-end gap-2">
+                            <Button type="button" variant="outline" onClick={cerrarRechazoItem} disabled={rechazarItem.isPending}>
+                                Cancelar
+                            </Button>
+                            <Button type="submit" variant="destructive" disabled={rechazarItem.isPending || !motivoItem.trim()}>
+                                {rechazarItem.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Rechazar ítem
+                            </Button>
+                        </div>
+                    </form>
                 )}
             </Modal>
 

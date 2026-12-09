@@ -622,6 +622,8 @@ export interface Legalizacion {
   plc_traslado: string | null
 }
 
+export type EstadoRevisionGasto = 'RECHAZADO' | null
+
 export interface LegalizacionGasto {
   id: number
   concepto: string | null
@@ -629,7 +631,15 @@ export interface LegalizacionGasto {
   ruta_foto: string | null
   placa: string | null
   es_fijo?: boolean
+  estado_revision?: EstadoRevisionGasto
+  motivo_rechazo?: string | null
   created_at: string
+}
+
+export interface RechazarGastoResultado {
+  id: number
+  estado_revision: 'RECHAZADO'
+  motivo_rechazo: string
 }
 
 /** Un paso del historial del egreso (para la línea de tiempo). */
