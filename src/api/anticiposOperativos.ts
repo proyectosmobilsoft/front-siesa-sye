@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -56,6 +56,13 @@ export const anticiposOperativosApi = {
 
   legalizacionGastos: async (id: number): Promise<LegalizacionGasto[]> => {
     const response = await apiClient.get<{ success: boolean; data: LegalizacionGasto[] }>(`/anticipos-operativos/legalizaciones/${id}/gastos`, { silenciarAviso: true })
+    return response.data.data
+  },
+
+  rechazarGastoLegalizacion: async (id: number, motivo: string): Promise<RechazarGastoResultado> => {
+    const response = await apiClient.post<{ success: boolean; data: RechazarGastoResultado }>(
+      `/anticipos-operativos/legalizaciones/gastos/${id}/rechazar`, { motivo }, { silenciarAviso: true }
+    )
     return response.data.data
   },
 
