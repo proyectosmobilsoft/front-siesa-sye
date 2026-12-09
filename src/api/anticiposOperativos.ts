@@ -87,6 +87,14 @@ export const anticiposOperativosApi = {
     return response.data.data
   },
 
+  /** Desembolso parcial o total: genera un PCE por el valor indicado. */
+  desembolsarParcial: async (id: number, idCaja: CajaDesembolso['id_caja'], valor: number): Promise<DesembolsoResult> => {
+    const response = await apiClient.post<{ success: boolean; data: DesembolsoResult }>(
+      `/anticipos-operativos/solicitudes/${id}/desembolsos`, { id_caja: idCaja, valor }, { silenciarAviso: true }
+    )
+    return response.data.data
+  },
+
   desembolsar: async (id: number, idCaja: CajaDesembolso['id_caja']): Promise<DesembolsoResult> => {
     const response = await apiClient.post<{ success: boolean; data: DesembolsoResult }>(
       `/anticipos-operativos/solicitudes/${id}/desembolsar`, { id_caja: idCaja }, { silenciarAviso: true }

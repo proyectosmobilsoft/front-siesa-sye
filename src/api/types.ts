@@ -197,6 +197,9 @@ export interface PedidosParams {
 
 export interface AnticipoOperativo {
   id: number
+  saldo_pendiente?: number | null
+  valor_desembolsado?: number | null
+  cantidad_desembolsos?: number | null
   usuario_id: number
   usuario_nombre: string
   centro_operacion_codigo?: string | null
@@ -243,9 +246,14 @@ export interface CajaDesembolso {
 
 export interface DesembolsoResult {
   docto: string
+  pce_docto?: string
   rowid_docto: number
   valor: number
-  caja: string | CajaDesembolso
+  caja?: string | CajaDesembolso
+  valor_total?: number
+  valor_desembolsado?: number
+  saldo_pendiente?: number
+  desembolso_completo?: boolean
 }
 
 export interface AnticipoOperativoCrearPayload {
