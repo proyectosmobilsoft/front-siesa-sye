@@ -215,6 +215,7 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                 setTerceroOptions([])
                 setTerceroSelected(null)
                 setTerceroInicialRowid(null)
+                setShowTerceroDropdown(false)
                 setMaqSearch('')
                 setMaqOptions([])
                 setMaqAsignadas([])
@@ -253,10 +254,12 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
                     })
                     setTerceroInicialRowid(user.siesa_tercero_rowid)
                     setTerceroSearch('')
+                    setShowTerceroDropdown(false)
                 } else {
                     setTerceroSelected(null)
                     setTerceroInicialRowid(null)
                     setTerceroSearch('')
+                    setShowTerceroDropdown(false)
                 }
 
                 // Maquinarias asignadas: el listado ya las trae en `maquinarias`.
@@ -458,18 +461,20 @@ export const UserFormModal = ({ isOpen, onClose, user }: UserFormModalProps) => 
             setTerceroLoading(false)
             return
         }
+        let cancelled = false
         terceroDebounceRef.current = setTimeout(async () => {
             setTerceroLoading(true)
             try {
                 const res = await seguridadApi.buscarSiesaTerceros(q)
-                setTerceroOptions(res.data || [])
+                if (!cancelled) setTerceroOptions(res.data || [])
             } catch {
-                setTerceroOptions([])
+                if (!cancelled) setTerceroOptions([])
             } finally {
-                setTerceroLoading(false)
+                if (!cancelled) setTerceroLoading(false)
             }
         }, 300)
         return () => {
+            cancelled = true
             if (terceroDebounceRef.current) clearTimeout(terceroDebounceRef.current)
         }
     }, [terceroSearch, isOpen])
