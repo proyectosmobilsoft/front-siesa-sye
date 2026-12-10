@@ -59,6 +59,24 @@ const ConfirmacionTransferenciasPage = lazy(() => import('@/pages/ConfirmacionTr
 const RcAnomalosPage = lazy(() => import('@/pages/RcAnomalosPage').then(m => ({ default: m.RcAnomalosPage })))
 const MisTicketsPage = lazy(() => import('@/pages/MisTicketsPage'))
 const TableroTicketsPage = lazy(() => import('@/pages/TableroTicketsPage'))
+const NuevaOrdenPreventivaPage = lazy(() => import('@/pages/mantenimiento/PreventivoPages').then(m => ({ default: m.NuevaOrdenPreventivaPage })))
+const ListadoPreventivoPage = lazy(() => import('@/pages/mantenimiento/PreventivoPages').then(m => ({ default: m.ListadoPreventivoPage })))
+const ProgramacionPreventivaPage = lazy(() => import('@/pages/mantenimiento/PreventivoPages').then(m => ({ default: m.ProgramacionPreventivaPage })))
+const NuevaOrdenCorrectivaPage = lazy(() => import('@/pages/mantenimiento/CorrectivoPages').then(m => ({ default: m.NuevaOrdenCorrectivaPage })))
+const ListadoCorrectivoPage = lazy(() => import('@/pages/mantenimiento/CorrectivoPages').then(m => ({ default: m.ListadoCorrectivoPage })))
+const AlertasPage = lazy(() => import('@/pages/mantenimiento/AlertasPage').then(m => ({ default: m.AlertasPage })))
+const EquipoNuevoPage = lazy(() => import('@/pages/mantenimiento/maquinaria/MaestrosPages').then(m => ({ default: m.EquipoNuevoPage })))
+const ListadoEquiposPage = lazy(() => import('@/pages/mantenimiento/maquinaria/MaestrosPages').then(m => ({ default: m.ListadoEquiposPage })))
+const CategoriasPage = lazy(() => import('@/pages/mantenimiento/maquinaria/MaestrosPages').then(m => ({ default: m.CategoriasPage })))
+const ComponentesPage = lazy(() => import('@/pages/mantenimiento/maquinaria/MaestrosPages').then(m => ({ default: m.ComponentesPage })))
+const IngresarLecturaPage = lazy(() => import('@/pages/mantenimiento/maquinaria/LecturasPages').then(m => ({ default: m.IngresarLecturaPage })))
+const LecturasPage = lazy(() => import('@/pages/mantenimiento/maquinaria/LecturasPages').then(m => ({ default: m.LecturasPage })))
+const LecturaEquiposPage = lazy(() => import('@/pages/mantenimiento/maquinaria/LecturasPages').then(m => ({ default: m.LecturaEquiposPage })))
+const MovimientosPage = lazy(() => import('@/pages/mantenimiento/maquinaria/ConsultasPages').then(m => ({ default: m.MovimientosPage })))
+const HistoriaEquipoPage = lazy(() => import('@/pages/mantenimiento/maquinaria/ConsultasPages').then(m => ({ default: m.HistoriaEquipoPage })))
+const HistorialTecnicoPage = lazy(() => import('@/pages/mantenimiento/maquinaria/ConsultasPages').then(m => ({ default: m.HistorialTecnicoPage })))
+const HistorialRepuestosPage = lazy(() => import('@/pages/mantenimiento/maquinaria/ConsultasPages').then(m => ({ default: m.HistorialRepuestosPage })))
+const DuplicarActividadesPage = lazy(() => import('@/pages/mantenimiento/maquinaria/ConsultasPages').then(m => ({ default: m.DuplicarActividadesPage })))
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -75,6 +93,25 @@ function RutasApp({ ubicacion }: { ubicacion: Location }) {
     return (
         <Routes location={ubicacion}>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/mantenimiento/preventivo/nueva" element={<ProtectedRoute permiso={PERMISOS.CREAR_ORDEN_PREVENTIVO}><NuevaOrdenPreventivaPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/preventivo/ordenes" element={<ProtectedRoute permiso={PERMISOS.MANTENIMIENTO}><ListadoPreventivoPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/preventivo/programacion" element={<ProtectedRoute permiso={PERMISOS.MANTENIMIENTO}><ProgramacionPreventivaPage modo="consulta" /></ProtectedRoute>} />
+            <Route path="/mantenimiento/preventivo/actividades" element={<ProtectedRoute permiso={PERMISOS.MANTENIMIENTO}><ProgramacionPreventivaPage modo="todas" /></ProtectedRoute>} />
+            <Route path="/mantenimiento/correctivo/nueva" element={<ProtectedRoute permiso={PERMISOS.CREAR_ORDEN_CORRECTIVO}><NuevaOrdenCorrectivaPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/correctivo/ordenes" element={<ProtectedRoute permiso={PERMISOS.MANTENIMIENTO}><ListadoCorrectivoPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/alertas" element={<ProtectedRoute permiso={PERMISOS.MANTENIMIENTO}><AlertasPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/nuevo" element={<ProtectedRoute permiso={PERMISOS.CREAR_EQUIPO_MAQUINARIA}><EquipoNuevoPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/equipos" element={<ProtectedRoute permiso={PERMISOS.VER_EQUIPOS_MAQUINARIA}><ListadoEquiposPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/categorias" element={<ProtectedRoute permiso={PERMISOS.GESTIONAR_CATEGORIAS_MAQUINARIA}><CategoriasPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/componentes" element={<ProtectedRoute permiso={PERMISOS.GESTIONAR_COMPONENTES_MAQUINARIA}><ComponentesPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/ingresar-lectura" element={<ProtectedRoute permiso={PERMISOS.REGISTRAR_LECTURA_MAQUINARIA}><IngresarLecturaPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/lecturas" element={<ProtectedRoute permiso={PERMISOS.VER_LECTURAS_MAQUINARIA}><LecturasPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/equipos-lectura" element={<ProtectedRoute permiso={PERMISOS.VER_EQUIPOS_MAQUINARIA}><LecturaEquiposPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/movimientos" element={<ProtectedRoute permiso={PERMISOS.GESTIONAR_MOVIMIENTOS_MAQUINARIA}><MovimientosPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/historia" element={<ProtectedRoute permiso={PERMISOS.VER_HISTORIA_MAQUINARIA}><HistoriaEquipoPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/historial-tecnico" element={<ProtectedRoute permiso={PERMISOS.VER_HISTORIAL_TECNICO_MAQUINARIA}><HistorialTecnicoPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/historial-repuestos" element={<ProtectedRoute permiso={PERMISOS.VER_HISTORIAL_REPUESTOS_MAQUINARIA}><HistorialRepuestosPage /></ProtectedRoute>} />
+            <Route path="/mantenimiento/maquinaria/duplicar-actividades" element={<ProtectedRoute permiso={PERMISOS.DUPLICAR_ACTIVIDADES_MAQUINARIA}><DuplicarActividadesPage /></ProtectedRoute>} />
             <Route path="/tickets/mis" element={<MisTicketsPage />} />
             <Route path="/tickets/aprobador" element={<ProtectedRoute permiso={PERMISOS.APROBADOR_TICKETS}><TableroTicketsPage /></ProtectedRoute>} />
 

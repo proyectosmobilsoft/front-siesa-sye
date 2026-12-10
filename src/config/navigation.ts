@@ -35,6 +35,8 @@ import {
   LayoutList,
   CircleHelp,
   MessagesSquare,
+  Wrench,
+  CalendarClock,
   type LucideIcon,
 } from 'lucide-react'
 import { PERMISOS } from '@/config/permisos'
@@ -348,6 +350,37 @@ export const navigation: NavItem[] = [
         subtitle: 'Conceptos, camiones, tarifas, cuenta contable y maquinaria',
         permiso: PERMISOS.EGRESOS_FIJOS,
       },
+    ],
+  },
+  {
+    name: 'Mantenimiento',
+    icon: Wrench,
+    subItems: [
+      { name: 'Nueva orden preventiva', href: '/mantenimiento/preventivo/nueva', icon: Wrench, subtitle: 'Registrar mantenimiento preventivo', permiso: PERMISOS.CREAR_ORDEN_PREVENTIVO },
+      { name: 'Órdenes preventivas', href: '/mantenimiento/preventivo/ordenes', icon: ClipboardList, subtitle: 'Consultar órdenes preventivas', permiso: PERMISOS.MANTENIMIENTO },
+      { name: 'Programación preventiva', href: '/mantenimiento/preventivo/programacion', icon: CalendarClock, subtitle: 'Consultar la programación', permiso: PERMISOS.MANTENIMIENTO },
+      { name: 'Todas las actividades', href: '/mantenimiento/preventivo/actividades', icon: ListChecks, subtitle: 'Actividades programadas', permiso: PERMISOS.MANTENIMIENTO },
+      { name: 'Nueva orden correctiva', href: '/mantenimiento/correctivo/nueva', icon: Wrench, subtitle: 'Registrar mantenimiento correctivo', permiso: PERMISOS.CREAR_ORDEN_CORRECTIVO },
+      { name: 'Órdenes correctivas', href: '/mantenimiento/correctivo/ordenes', icon: ClipboardList, subtitle: 'Consultar órdenes correctivas', permiso: PERMISOS.MANTENIMIENTO },
+      { name: 'Alertas', href: '/mantenimiento/alertas', icon: ShieldAlert, subtitle: 'Alertas y gestión preventiva', permiso: PERMISOS.MANTENIMIENTO },
+    ],
+  },
+  {
+    name: 'Maquinaria',
+    icon: Truck,
+    subItems: [
+      { name: 'Equipo nuevo', href: '/mantenimiento/maquinaria/nuevo', icon: Truck, subtitle: 'Registrar un equipo', permiso: PERMISOS.CREAR_EQUIPO_MAQUINARIA },
+      { name: 'Listado de equipos', href: '/mantenimiento/maquinaria/equipos', icon: ClipboardList, subtitle: 'Consultar y editar equipos', permiso: PERMISOS.VER_EQUIPOS_MAQUINARIA },
+      { name: 'Categorías', href: '/mantenimiento/maquinaria/categorias', icon: Database, subtitle: 'Categorías de equipos', permiso: PERMISOS.GESTIONAR_CATEGORIAS_MAQUINARIA },
+      { name: 'Componentes', href: '/mantenimiento/maquinaria/componentes', icon: Settings2, subtitle: 'Componentes y puntos de revisión', permiso: PERMISOS.GESTIONAR_COMPONENTES_MAQUINARIA },
+      { name: 'Ingresar lectura', href: '/mantenimiento/maquinaria/ingresar-lectura', icon: TrendingUp, subtitle: 'Registrar kilometraje u horas', permiso: PERMISOS.REGISTRAR_LECTURA_MAQUINARIA },
+      { name: 'Lectura de equipos', href: '/mantenimiento/maquinaria/lecturas', icon: BarChart3, subtitle: 'Consultar lecturas por equipo', permiso: PERMISOS.VER_LECTURAS_MAQUINARIA },
+      { name: 'Equipo toma lectura', href: '/mantenimiento/maquinaria/equipos-lectura', icon: Truck, subtitle: 'Equipos que toman lectura', permiso: PERMISOS.VER_EQUIPOS_MAQUINARIA },
+      { name: 'Movimientos', href: '/mantenimiento/maquinaria/movimientos', icon: ArrowRightLeft, subtitle: 'Traslados de equipos', permiso: PERMISOS.GESTIONAR_MOVIMIENTOS_MAQUINARIA },
+      { name: 'Historia de equipo', href: '/mantenimiento/maquinaria/historia', icon: FileText, subtitle: 'Historia de mantenimiento', permiso: PERMISOS.VER_HISTORIA_MAQUINARIA },
+      { name: 'Historial por técnico', href: '/mantenimiento/maquinaria/historial-tecnico', icon: User, subtitle: 'Órdenes por técnico', permiso: PERMISOS.VER_HISTORIAL_TECNICO_MAQUINARIA },
+      { name: 'Historial de repuestos', href: '/mantenimiento/maquinaria/historial-repuestos', icon: Package, subtitle: 'Uso de repuestos', permiso: PERMISOS.VER_HISTORIAL_REPUESTOS_MAQUINARIA },
+      { name: 'Duplicar actividades', href: '/mantenimiento/maquinaria/duplicar-actividades', icon: ListChecks, subtitle: 'Copiar actividades entre equipos', permiso: PERMISOS.DUPLICAR_ACTIVIDADES_MAQUINARIA },
     ],
   },
   {
