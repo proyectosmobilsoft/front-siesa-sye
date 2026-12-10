@@ -256,6 +256,31 @@ export interface DesembolsoResult {
   desembolso_completo?: boolean
 }
 
+export interface DesembolsoRegistro {
+  id: number
+  anticipo_id: number
+  valor: number
+  caja_co: string | null
+  caja_nombre: string | null
+  pce_docto: string | null
+  usuario_id: number | null
+  usuario_nombre: string | null
+  created_at: string
+  fecha_entrega?: string | null
+}
+
+export interface DesembolsosResumen {
+  solicitud_id: number
+  numero_anticipo: string
+  estado: string | null
+  valor_total: number
+  valor_desembolsado: number
+  saldo_pendiente: number
+  cantidad_desembolsos: number
+  desembolso_completo: boolean
+  desembolsos: DesembolsoRegistro[]
+}
+
 export interface AnticipoOperativoCrearPayload {
   area_departamento: string
   motivo_general: string

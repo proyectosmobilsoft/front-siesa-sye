@@ -16,6 +16,7 @@ import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import type { AnticipoOperativo } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
+import { DesembolsosLista } from './DesembolsosLista'
 import {
     LineaTiempoEgreso,
     cajaDelHistorial,
@@ -29,6 +30,7 @@ interface DetalleEgresoModalProps {
     anticipo: AnticipoOperativo
     onClose: () => void
     estadoBadgeClass: string
+    estadoEtiqueta?: string
     prioridadBadgeClass: string
 }
 
@@ -55,6 +57,7 @@ export const DetalleEgresoModal = ({
     anticipo,
     onClose,
     estadoBadgeClass,
+    estadoEtiqueta,
     prioridadBadgeClass,
 }: DetalleEgresoModalProps) => {
     const historialQ = useQuery({
@@ -94,7 +97,7 @@ export const DetalleEgresoModal = ({
                             estadoBadgeClass
                         )}
                     >
-                        {anticipo.estado}
+                        {estadoEtiqueta ?? anticipo.estado}
                     </span>
                     {anticipo.prioridad && (
                         <span
@@ -277,8 +280,11 @@ export const DetalleEgresoModal = ({
                             </div>
                         )}
 
+                        {/* Desembolsos parciales: total, desembolsado, saldo y cada PCE */}
+                        <DesembolsosLista anticipoId={anticipo.id} />
+
                         {/* Desembolso */}
-                        {tieneDesembolso && (
+                        {tieneDesembolso && !(anticipo.desembolso_docto) && (
                             <div className="rounded-xl border border-teal-500/25 bg-teal-500/[0.04] p-4 dark:border-teal-500/30 dark:bg-teal-500/10">
                                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">

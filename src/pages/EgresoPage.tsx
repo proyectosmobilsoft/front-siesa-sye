@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { useState, useMemo, Fragment } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import {
     Search,
@@ -49,6 +49,8 @@ import { BotonExcel } from '@/components/ui/boton-excel'
 import { BotonCrear } from '@/components/ui/boton-crear'
 import { CrearEgresoModal } from '@/components/egreso/CrearEgresoModal'
 import { DesembolsoModal } from '@/components/egreso/DesembolsoModal'
+import { DesembolsosPanel } from '@/components/egreso/DesembolsosPanel'
+import { DesembolsosLista } from '@/components/egreso/DesembolsosLista'
 import { aviso } from '@/store/avisosStore'
 import { DispersionTab } from '@/components/egreso/DispersionTab'
 import { LegalizacionesTab } from '@/components/egreso/LegalizacionesTab'
@@ -72,6 +74,12 @@ const getPrioridadBadge = (prioridad: string) => {
 }
 
 const normalizarEstado = (estado: string) => estado?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() ?? ''
+
+/** Estado que se muestra: un egreso desembolsado con saldo pendiente se ve como PARCIAL (amarillo). */
+const estadoVisual = (item: { estado: string; saldo_pendiente?: number | null }) => {
+    const estado = normalizarEstado(item.estado)
+    return estado === 'DESEMBOLSADO' && (item.saldo_pendiente ?? 0) > 0 ? 'PARCIAL' : estado
+}
 
 const inicialesNombre = (nombre?: string | null) => {
     if (!nombre) return '?'
@@ -98,6 +106,7 @@ const getEstadoDot = (estado: string) => {
         case 'PENDIENTE':
             return 'bg-blue-500'
         case 'ESPERA EFECTIVO':
+        case 'PARCIAL':
             return 'bg-amber-500'
         case 'DESEMBOLSADO':
             return 'bg-teal-500'
@@ -119,17 +128,29 @@ const filtrosEstado = [
     { estado: 'PENDIENTE', etiqueta: 'Por autorizar' },
     { estado: 'AUTORIZADA', etiqueta: 'Autorizadas' },
     { estado: 'ESPERA EFECTIVO', etiqueta: 'En espera de efectivo' },
+    { estado: 'PARCIAL', etiqueta: 'Parciales' },
     { estado: 'DESEMBOLSADO', etiqueta: 'Desembolsados' },
     { estado: 'RECHAZADA', etiqueta: 'Rechazados' },
 ] as const
 
 type FiltroEstado = typeof filtrosEstado[number]['estado']
 
+/** Quién ve cada pestaña: basta con tener uno de estos permisos. TODOS no tiene restricción. */
+const permisosFiltroEstado: Partial<Record<FiltroEstado, string[]>> = {
+    PENDIENTE: ['AUTORIZAR_EGRESO'],
+    AUTORIZADA: ['AUTORIZAR_EGRESO', 'DESEMBOLSAR_EGRESO'],
+    'ESPERA EFECTIVO': ['DESEMBOLSAR_EGRESO'],
+    PARCIAL: ['DESEMBOLSAR_EGRESO'],
+    DESEMBOLSADO: ['AUTORIZAR_EGRESO', 'DESEMBOLSAR_EGRESO'],
+    RECHAZADA: ['AUTORIZAR_EGRESO', 'DESEMBOLSAR_EGRESO', 'RECHAZAR_EGRESO'],
+}
+
 const getEstadoBadge = (estado: string) => {
     switch (normalizarEstado(estado)) {
         case 'AUTORIZADA':
             return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
         case 'ESPERA EFECTIVO':
+        case 'PARCIAL':
             return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
         case 'DESEMBOLSADO':
             return 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
@@ -713,9 +734,20 @@ export const EgresoPage = () => {
     const [errorEstado, setErrorEstado] = useState<string | null>(null)
     const [guardandoEstado, setGuardandoEstado] = useState(false)
 
+    const filtroVisible = (estado: FiltroEstado) => {
+        const nombres = permisosFiltroEstado[estado]
+        return !nombres || nombres.some((nombre) => puede(P[nombre as keyof typeof P]))
+    }
+
+    // Si la pestaña activa no le corresponde al usuario, vuelve a Todos
+    useEffect(() => {
+        if (!filtroVisible(filtroEstado)) setFiltroEstado('TODOS')
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filtroEstado, puede])
+
     const solicitudesFiltradas = useMemo(() =>
         (solicitudes || []).filter((item) =>
-            filtroEstado === 'TODOS' || normalizarEstado(item.estado) === filtroEstado
+            filtroEstado === 'TODOS' || estadoVisual(item) === filtroEstado
         ),
         [solicitudes, filtroEstado]
     )
@@ -760,9 +792,10 @@ export const EgresoPage = () => {
     const resumenEgresos = useMemo(() => {
         const lista = solicitudes || []
         const pendientes = lista.filter((i) => normalizarEstado(i.estado) === 'PENDIENTE').length
+        // Suma lo realmente desembolsado (puede ser parcial); si la API no lo trae, usa el valor del egreso.
         const totalDesembolsado = lista
-            .filter((i) => normalizarEstado(i.estado) === 'DESEMBOLSADO')
-            .reduce((acc, i) => acc + (Number(i.valor_aprobado ?? i.valor_solicitado) || 0), 0)
+            .filter((i) => ['DESEMBOLSADO', 'PARCIAL'].includes(estadoVisual(i)))
+            .reduce((acc, i) => acc + (Number(i.valor_desembolsado ?? i.valor_aprobado ?? i.valor_solicitado) || 0), 0)
         return { total: lista.length, pendientes, totalDesembolsado }
     }, [solicitudes])
 
@@ -927,14 +960,40 @@ export const EgresoPage = () => {
             },
         },
         {
+            id: 'saldo',
+            header: () => (
+                <div className="text-right">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Saldo</span>
+                </div>
+            ),
+            cell: ({ row }) => {
+                const item = row.original
+                const estado = normalizarEstado(item.estado)
+                if (estado === 'RECHAZADA' || estado === 'RECHAZADO') {
+                    return <div className="text-right text-xs text-muted-foreground">—</div>
+                }
+                const saldo = estado === 'DESEMBOLSADO'
+                    ? Number(item.saldo_pendiente ?? 0)
+                    : Number(item.valor_aprobado ?? item.valor_solicitado) || 0
+                return (
+                    <div className="text-right">
+                        <span className={cn('font-mono text-sm font-bold tabular-nums', saldo > 0 ? 'text-destructive' : 'text-emerald-600')}>
+                            {formatters.currency(saldo)}
+                        </span>
+                    </div>
+                )
+            },
+        },
+        {
             accessorKey: 'estado',
             header: 'Estado',
             cell: ({ row }) => {
                 const estado = row.getValue('estado') as string
+                const visual = estado ? estadoVisual(row.original) : ''
                 return estado ? (
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${getEstadoBadge(estado)}`}>
-                        <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(estado))} />
-                        {estado}
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${getEstadoBadge(visual)}`}>
+                        <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(visual))} />
+                        {visual === 'PARCIAL' ? 'Parcial' : estado}
                     </span>
                 ) : (
                     <span className="text-muted-foreground text-xs">—</span>
@@ -974,6 +1033,9 @@ export const EgresoPage = () => {
                     )}
                     {['AUTORIZADA', 'ESPERA EFECTIVO'].includes(normalizarEstado(row.original.estado)) && puede(P.DESEMBOLSAR_EGRESO) && (
                         <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold" onClick={() => setDesembolsando(row.original)}>Desembolsar</Button>
+                    )}
+                    {normalizarEstado(row.original.estado) === 'DESEMBOLSADO' && (row.original.saldo_pendiente ?? 0) > 0 && puede(P.DESEMBOLSAR_EGRESO) && (
+                        <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold" onClick={() => setDesembolsando(row.original)}>Desembolsar más</Button>
                     )}
                     {['AUTORIZADA', 'ESPERA EFECTIVO'].includes(normalizarEstado(row.original.estado)) && puede(P.RECHAZAR_EGRESO) && (
                         <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold text-destructive hover:text-destructive" onClick={() => { setErrorEstado(null); setMotivoRechazo(''); setRechazando(row.original) }}>Rechazar</Button>
@@ -1155,7 +1217,7 @@ export const EgresoPage = () => {
                                                     </tr>
                                                 ) : (
                                                     documentosPce.map((d) => {
-                                                        const valor = d.valor_aprobado ?? d.valor_solicitado
+                                                        const valor = d.valor_desembolsado ?? d.valor_aprobado ?? d.valor_solicitado
                                                         const expandido = docExpandidos.has(d.id)
                                                         return (
                                                             <Fragment key={d.id}>
@@ -1324,12 +1386,7 @@ export const EgresoPage = () => {
                                                     </div>
 
                                                     <div className="space-y-3 border-t border-border pt-4">
-                                                        <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-base font-bold">
-                                                            <span>Total desembolsado</span>
-                                                            <span className="font-mono tabular-nums text-primary">
-                                                                {formatters.currency(docSenalado.valor_aprobado ?? docSenalado.valor_solicitado)}
-                                                            </span>
-                                                        </div>
+                                                        <DesembolsosLista anticipoId={docSenalado.id} compacto />
                                                         <Button
                                                             variant="outline"
                                                             size="sm"
@@ -1375,8 +1432,8 @@ export const EgresoPage = () => {
                             </div>
 
                             <div role="group" aria-label="Filtrar egresos por estado" className="flex flex-wrap gap-2">
-                                {filtrosEstado.map(({ estado, etiqueta }) => {
-                                    const cantidad = estado === 'TODOS' ? (solicitudes?.length ?? 0) : (solicitudes || []).filter((item) => normalizarEstado(item.estado) === estado).length
+                                {filtrosEstado.filter(({ estado }) => filtroVisible(estado)).map(({ estado, etiqueta }) => {
+                                    const cantidad = estado === 'TODOS' ? (solicitudes?.length ?? 0) : (solicitudes || []).filter((item) => estadoVisual(item) === estado).length
                                     const activo = filtroEstado === estado
                                     return (
                                         <button
@@ -1449,6 +1506,14 @@ export const EgresoPage = () => {
                                                                     />
                                                                 )}
                                                             </AnimatePresence>
+                                                            {isExpanded && normalizarEstado(row.original.estado) === 'DESEMBOLSADO' && (
+                                                                <DesembolsosPanel
+                                                                    anticipo={row.original}
+                                                                    totalColumnas={columns.length}
+                                                                    puedeDesembolsar={puede(P.DESEMBOLSAR_EGRESO)}
+                                                                    onDesembolsarMas={() => setDesembolsando(row.original)}
+                                                                />
+                                                            )}
                                                         </Fragment>
                                                     )
                                                 })
@@ -1502,7 +1567,8 @@ export const EgresoPage = () => {
                 <DetalleEgresoModal
                     anticipo={viewingAnticipo}
                     onClose={() => setViewingAnticipo(null)}
-                    estadoBadgeClass={getEstadoBadge(viewingAnticipo.estado)}
+                    estadoBadgeClass={getEstadoBadge(estadoVisual(viewingAnticipo))}
+                    estadoEtiqueta={estadoVisual(viewingAnticipo) === 'PARCIAL' ? 'Parcial' : undefined}
                     prioridadBadgeClass={getPrioridadBadge(viewingAnticipo.prioridad)}
                 />
             )}

@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -87,10 +87,18 @@ export const anticiposOperativosApi = {
     return response.data.data
   },
 
+  /** Resumen de desembolsos parciales de un egreso y saldo pendiente. */
+  desembolsosSolicitud: async (id: number): Promise<DesembolsosResumen> => {
+    const response = await apiClient.get<{ success: boolean; data: DesembolsosResumen }>(
+      `/anticipos-operativos/solicitudes/${id}/desembolsos`, { silenciarAviso: true }
+    )
+    return response.data.data
+  },
+
   /** Desembolso parcial o total: genera un PCE por el valor indicado. */
-  desembolsarParcial: async (id: number, idCaja: CajaDesembolso['id_caja'], valor: number): Promise<DesembolsoResult> => {
+  desembolsarParcial: async (id: number, idCaja: CajaDesembolso['id_caja'], valor: number, fecha: string): Promise<DesembolsoResult> => {
     const response = await apiClient.post<{ success: boolean; data: DesembolsoResult }>(
-      `/anticipos-operativos/solicitudes/${id}/desembolsos`, { id_caja: idCaja, valor }, { silenciarAviso: true }
+      `/anticipos-operativos/solicitudes/${id}/desembolsos`, { id_caja: idCaja, valor, fecha }, { silenciarAviso: true }
     )
     return response.data.data
   },

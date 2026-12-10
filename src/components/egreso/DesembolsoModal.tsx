@@ -5,6 +5,9 @@ import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import type { AnticipoOperativo, CajaDesembolso } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
+import {
+  ModalAcciones, ModalAviso, ModalCampo, ModalResumen, ModalSeccion, campoClase,
+} from '@/components/ui/modal-kit'
 import { Select } from '@/components/ui/select'
 import { aviso } from '@/store/avisosStore'
 import { formatters } from '@/utils/formatters'
@@ -13,6 +16,15 @@ interface DesembolsoModalProps {
   anticipo: AnticipoOperativo
   onClose: () => void
   onSaved: () => void
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const fechaIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+/** Lunes de la semana en curso: límite inferior de la fecha de entrega. */
+const lunesDeEstaSemana = (hoy: Date) => {
+  const lunes = new Date(hoy)
+  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7))
+  return lunes
 }
 
 const mensajeError = (err: unknown, fallback: string): string => {
@@ -28,6 +40,11 @@ export function DesembolsoModal({ anticipo, onClose, onSaved }: DesembolsoModalP
   const [idCaja, setIdCaja] = useState<CajaDesembolso['id_caja'] | ''>('')
   // Se guardan solo dígitos; el campo muestra el valor con separadores de miles.
   const [montoTexto, setMontoTexto] = useState(String(Math.floor(saldo)))
+  const hoy = new Date()
+  const hoyTexto = fechaIso(hoy)
+  const minFecha = fechaIso(lunesDeEstaSemana(hoy))
+  const [fechaEntrega, setFechaEntrega] = useState(hoyTexto)
+  const fechaValida = !!fechaEntrega && fechaEntrega >= minFecha && fechaEntrega <= hoyTexto
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const autorizada = anticipo.estado.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase() === 'AUTORIZADA'
@@ -48,13 +65,13 @@ export function DesembolsoModal({ anticipo, onClose, onSaved }: DesembolsoModalP
 
   const guardar = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (guardando || !cajaElegida) return
+    if (guardando || !cajaElegida || !fechaValida) return
     setGuardando(true)
     setError(null)
     // La pestaña se abre antes de la petición para que el navegador no la bloquee como ventana emergente.
     const ventana = window.open('', '_blank')
     try {
-      const resultado = await anticiposOperativosApi.desembolsarParcial(anticipo.id, cajaElegida.id_caja, monto)
+      const resultado = await anticiposOperativosApi.desembolsarParcial(anticipo.id, cajaElegida.id_caja, monto, fechaEntrega)
       aviso.exito(`Desembolsado ${formatters.currency(monto)}: ${resultado.pce_docto ?? resultado.docto}`)
       try {
         const url = URL.createObjectURL(await anticiposOperativosApi.desembolsoPdf(anticipo.id))
@@ -91,64 +108,106 @@ export function DesembolsoModal({ anticipo, onClose, onSaved }: DesembolsoModalP
     }
   }
 
+  const lunes = lunesDeEstaSemana(hoy)
+  const lunesTexto = `${pad(lunes.getDate())}/${pad(lunes.getMonth() + 1)}/${lunes.getFullYear()}`
+
   return (
-    <Modal isOpen onClose={() => { if (!guardando) onClose() }} title="Desembolsar egreso" className="max-w-lg">
-      <form onSubmit={guardar} className="space-y-5">
-        <dl className="grid gap-3 rounded-lg bg-muted/40 p-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-muted-foreground">Número</dt><dd className="font-semibold">{anticipo.numero_anticipo}</dd></div>
-          <div><dt className="text-muted-foreground">Solicitante (tercero del documento)</dt><dd className="font-semibold">{anticipo.usuario_nombre}</dd></div>
-          <div><dt className="text-muted-foreground">Valor total aprobado</dt><dd className="font-semibold">{formatters.currency(valorTotal)}</dd></div>
-          <div><dt className="text-muted-foreground">Ya desembolsado</dt><dd className="font-semibold">{formatters.currency(yaDesembolsado)}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-muted-foreground">Saldo pendiente</dt><dd className="text-lg font-semibold">{formatters.currency(saldo)}</dd></div>
-        </dl>
+    <Modal
+      isOpen
+      onClose={() => { if (!guardando) onClose() }}
+      title="Desembolsar egreso"
+      subtitle={`${anticipo.numero_anticipo} · ${anticipo.usuario_nombre ?? ''}`}
+      className="max-w-lg"
+    >
+      <form onSubmit={guardar} className="space-y-6">
+        <ModalResumen
+          items={[
+            { label: 'Valor aprobado', value: formatters.currency(valorTotal) },
+            { label: 'Ya desembolsado', value: formatters.currency(yaDesembolsado) },
+            { label: 'Saldo pendiente', value: formatters.currency(saldo), tono: saldo > 0 ? 'alerta' : 'exito', destacado: true },
+          ]}
+        />
 
-        <div className="space-y-2">
-          <label htmlFor="monto-desembolso" className="text-sm font-medium">¿Cuánto se desembolsa ahora?</label>
-          <input
-            id="monto-desembolso"
-            type="text"
-            inputMode="numeric"
-            value={montoTexto ? Number(montoTexto).toLocaleString('es-CO') : ''}
-            onChange={(event) => {
-              const soloDigitos = event.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '')
-              setMontoTexto(soloDigitos)
-              setError(null)
-            }}
-            disabled={guardando}
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          />
-          {!montoValido && (
-            <p className="text-sm text-destructive">El monto debe estar entre $1 y {formatters.currency(saldo)}</p>
-          )}
-        </div>
+        <ModalSeccion titulo="Cuánto y cuándo">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ModalCampo
+              id="monto-desembolso"
+              label="Monto a desembolsar"
+              error={!montoValido ? `Debe estar entre $1 y ${formatters.currency(saldo)}` : undefined}
+            >
+              <input
+                id="monto-desembolso"
+                type="text"
+                inputMode="numeric"
+                value={montoTexto ? Number(montoTexto).toLocaleString('es-CO') : ''}
+                onChange={(event) => {
+                  const soloDigitos = event.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '')
+                  setMontoTexto(soloDigitos)
+                  setError(null)
+                }}
+                disabled={guardando}
+                className={campoClase + ' font-mono font-semibold tabular-nums'}
+              />
+            </ModalCampo>
 
-        <div className="space-y-2">
-          <label htmlFor="caja-desembolso" className="text-sm font-medium">¿De qué caja se desembolsa?</label>
-          <Select
+            <ModalCampo
+              id="fecha-entrega"
+              label="Fecha de entrega"
+              error={!fechaValida ? 'Entre el lunes de esta semana y hoy' : undefined}
+              ayuda={`Desde el ${lunesTexto} hasta hoy. Va al PCE en SIESA.`}
+            >
+              <input
+                id="fecha-entrega"
+                type="date"
+                min={minFecha}
+                max={hoyTexto}
+                value={fechaEntrega}
+                onChange={(event) => { setFechaEntrega(event.target.value); setError(null) }}
+                disabled={guardando}
+                className={campoClase}
+              />
+            </ModalCampo>
+          </div>
+        </ModalSeccion>
+
+        <ModalSeccion titulo="Caja de salida">
+          <ModalCampo
             id="caja-desembolso"
-            value={idCaja}
-            onChange={(event) => { setIdCaja(event.target.value as CajaDesembolso['id_caja'] | ''); setError(null) }}
-            disabled={isFetching || !!errorCajas || guardando || !cajas?.length}
+            label="¿De qué caja sale el efectivo?"
+            error={
+              errorCajas
+                ? mensajeError(errorCajas, 'No se pudieron cargar las cajas')
+                : ningunaAlcanza
+                  ? 'Ninguna caja tiene efectivo suficiente para este monto'
+                  : undefined
+            }
           >
-            <option value="">{isFetching ? 'Cargando cajas…' : 'Selecciona una caja'}</option>
-            {cajas?.map((caja) => (
-              <option key={caja.id_caja} value={caja.id_caja} disabled={montoValido && caja.saldo_efectivo + 0.001 < monto}>
-                {caja.nombre} — efectivo {formatters.currency(caja.saldo_efectivo)}{montoValido && caja.saldo_efectivo + 0.001 < monto ? ' (efectivo insuficiente)' : ''}
-              </option>
-            ))}
-          </Select>
+            <Select
+              id="caja-desembolso"
+              value={idCaja}
+              onChange={(event) => { setIdCaja(event.target.value as CajaDesembolso['id_caja'] | ''); setError(null) }}
+              disabled={isFetching || !!errorCajas || guardando || !cajas?.length}
+            >
+              <option value="">{isFetching ? 'Cargando cajas…' : 'Selecciona una caja'}</option>
+              {cajas?.map((caja) => (
+                <option key={caja.id_caja} value={caja.id_caja} disabled={montoValido && caja.saldo_efectivo + 0.001 < monto}>
+                  {caja.nombre} — efectivo {formatters.currency(caja.saldo_efectivo)}{montoValido && caja.saldo_efectivo + 0.001 < monto ? ' (insuficiente)' : ''}
+                </option>
+              ))}
+            </Select>
+          </ModalCampo>
           {errorCajas && (
-            <div className="space-y-2">
-              <p role="alert" className="text-sm text-destructive">{mensajeError(errorCajas, 'No se pudieron cargar las cajas')}</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => { void refetch() }}>Reintentar</Button>
-            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => { void refetch() }}>Reintentar cargar cajas</Button>
           )}
-          {ningunaAlcanza && <p className="text-sm text-destructive">Ninguna caja tiene efectivo suficiente para este monto</p>}
-        </div>
+        </ModalSeccion>
 
-        <p className="text-sm text-muted-foreground">Se generará en SIESA un documento PCE por {formatters.currency(montoValido ? monto : 0)}: débito a Anticipos camiones a nombre del solicitante y crédito a la caja elegida.</p>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
+        <ModalAviso tono="info">
+          Se generará en SIESA un PCE por <strong>{formatters.currency(montoValido ? monto : 0)}</strong>: débito a Anticipos camiones a nombre del solicitante y crédito a la caja elegida.
+        </ModalAviso>
+
+        {error && <ModalAviso tono="error">{error}</ModalAviso>}
+
+        <ModalAcciones>
           <Button type="button" variant="outline" onClick={onClose} disabled={guardando}>Cancelar</Button>
           {ningunaAlcanza && autorizada && (
             <Button type="button" variant="outline" onClick={dejarEnEspera} disabled={guardando}>
@@ -156,11 +215,11 @@ export function DesembolsoModal({ anticipo, onClose, onSaved }: DesembolsoModalP
               Dejar en espera de efectivo
             </Button>
           )}
-          <Button type="submit" disabled={guardando || !cajaElegida}>
+          <Button type="submit" disabled={guardando || !cajaElegida || !fechaValida}>
             {guardando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {yaDesembolsado > 0 ? 'Desembolsar más' : 'Desembolsar'}{montoValido ? ` ${formatters.currency(monto)}` : ''}
           </Button>
-        </div>
+        </ModalAcciones>
       </form>
     </Modal>
   )
