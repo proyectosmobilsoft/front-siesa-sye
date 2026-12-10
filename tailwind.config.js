@@ -18,8 +18,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: ['"Liberation Sans"', 'Helvetica', 'Arial', 'sans-serif'],
+        mono: ['"Liberation Sans"', 'Helvetica', 'Arial', 'sans-serif'],
+        display: ['Ubuntu', '"Liberation Sans"', 'sans-serif'],
       },
       colors: {
         border: 'hsl(var(--border))',
