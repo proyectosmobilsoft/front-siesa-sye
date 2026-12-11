@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ExternalLink, FileText, Image as ImagenIcono, Loader2, RefreshCw, Send, ThumbsUp, X } from 'lucide-react'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
@@ -17,11 +17,11 @@ import { formatters } from '@/utils/formatters'
 //   Al aprobar se genera el PLC en SIESA (ENVIADO_CONTABILIDAD). Si SIESA falla queda APROBADO y se reintenta el envío.
 
 const FILTROS = [
-    ['POR APROBAR', 'Por revisar'],
-    ['REVISADO', 'Por aprobar'],
-    ['APROBADO', 'Aprobadas'],
-    ['ENVIADO_CONTABILIDAD', 'En SIESA'],
-    ['RECHAZADO', 'Rechazadas'],
+    ['POR APROBAR', 'Registrado'],
+    ['REVISADO', 'En legalización'],
+    ['APROBADO', 'Autorizado'],
+    ['ENVIADO_CONTABILIDAD', 'Saldado / cerrado'],
+    ['RECHAZADO', 'Rechazado'],
 ] as const
 
 const COLOR: Record<string, string> = {
@@ -32,7 +32,7 @@ const COLOR: Record<string, string> = {
     RECHAZADO: 'bg-red-500/10 text-red-700 dark:text-red-400',
 }
 const ETIQUETA: Record<string, string> = {
-    'POR APROBAR': 'Por revisar', REVISADO: 'Por aprobar', APROBADO: 'Aprobada', ENVIADO_CONTABILIDAD: 'En SIESA', RECHAZADO: 'Rechazada',
+    'POR APROBAR': 'Registrado', REVISADO: 'En legalización', APROBADO: 'Autorizado', ENVIADO_CONTABILIDAD: 'Saldado / cerrado', RECHAZADO: 'Rechazado',
 }
 
 export const LegalizacionesTab = () => {
@@ -68,6 +68,19 @@ export const LegalizacionesTab = () => {
         return c
     }, [lista.data])
     const visibles = useMemo(() => (lista.data ?? []).filter((l) => l.estado === filtro), [lista.data, filtro])
+
+    // Abre en la pestaña donde hay algo por hacer (la del permiso de quien entra); si el usuario ya eligió una, no se mueve.
+    const [eligioFiltro, setEligioFiltro] = useState(false)
+    useEffect(() => {
+        if (eligioFiltro || !lista.data) return
+        const orden = [
+            ...(puede(P.REVISAR_LEGALIZACION) ? ['POR APROBAR'] : []),
+            ...(puede(P.APROBAR_LEGALIZACION) ? ['REVISADO'] : []),
+            'POR APROBAR', 'REVISADO', 'APROBADO',
+        ]
+        const destino = orden.find((e) => (conteo[e] ?? 0) > 0)
+        if (destino && destino !== filtro) setFiltro(destino)
+    }, [lista.data, conteo, eligioFiltro, filtro, puede, P])
 
     const accion = useMutation({
         mutationFn: ({ id, a, motivo }: { id: number; a: 'revisar' | 'aprobar' | 'rechazar' | 'enviar-contabilidad'; motivo?: string }) =>
@@ -157,7 +170,7 @@ export const LegalizacionesTab = () => {
             <div className="flex flex-wrap items-center gap-2">
                 <Pestanas
                     value={filtro}
-                    onChange={setFiltro}
+                    onChange={(v) => { setEligioFiltro(true); setFiltro(v) }}
                     items={FILTROS.map(([id, etiqueta]) => ({ id, etiqueta, contador: conteo[id] ?? 0 }))}
                 />
                 <Button variant="ghost" size="sm" className="ml-auto" onClick={() => lista.refetch()} disabled={lista.isFetching}>

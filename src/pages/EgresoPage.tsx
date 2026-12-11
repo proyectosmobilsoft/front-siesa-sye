@@ -42,6 +42,7 @@ import { useAnticiposOperativos } from '@/hooks/useAnticiposOperativos'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import { AnticipoOperativo, AnticipoOperativoUpdatePayload, DistribucionItem, Soporte } from '@/api/types'
 import { formatters } from '@/utils/formatters'
+import { etiquetaEstadoAnticipo } from '@/utils/estadosAnticipo'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePermiso } from '@/hooks/usePermiso'
 import { Cargando } from '@/components/ui/cargando'
@@ -125,10 +126,10 @@ const getEstadoDot = (estado: string) => {
 
 const filtrosEstado = [
     { estado: 'TODOS', etiqueta: 'Todos' },
-    { estado: 'PENDIENTE', etiqueta: 'Por autorizar' },
-    { estado: 'AUTORIZADA', etiqueta: 'Autorizadas' },
-    { estado: 'ESPERA EFECTIVO', etiqueta: 'En espera de efectivo' },
-    { estado: 'PARCIAL', etiqueta: 'Parciales' },
+    { estado: 'PENDIENTE', etiqueta: 'Solicitados' },
+    { estado: 'AUTORIZADA', etiqueta: 'Aprobados' },
+    { estado: 'ESPERA EFECTIVO', etiqueta: 'Aprobados · espera efectivo' },
+    { estado: 'PARCIAL', etiqueta: 'Desembolsado parcial' },
     { estado: 'DESEMBOLSADO', etiqueta: 'Desembolsados' },
     { estado: 'RECHAZADA', etiqueta: 'Rechazados' },
 ] as const
@@ -405,7 +406,7 @@ const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
                     {item.estado ? (
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${getEstadoBadge(item.estado)}`}>
                             <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(item.estado))} />
-                            {item.estado}
+                            {etiquetaEstadoAnticipo(item.estado)}
                         </span>
                     ) : (
                         <span className="text-muted-foreground text-xs italic">—</span>
@@ -993,7 +994,7 @@ export const EgresoPage = () => {
                 return estado ? (
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${getEstadoBadge(visual)}`}>
                         <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(visual))} />
-                        {visual === 'PARCIAL' ? 'Parcial' : estado}
+                        {etiquetaEstadoAnticipo(visual)}
                     </span>
                 ) : (
                     <span className="text-muted-foreground text-xs">—</span>
@@ -1568,7 +1569,7 @@ export const EgresoPage = () => {
                     anticipo={viewingAnticipo}
                     onClose={() => setViewingAnticipo(null)}
                     estadoBadgeClass={getEstadoBadge(estadoVisual(viewingAnticipo))}
-                    estadoEtiqueta={estadoVisual(viewingAnticipo) === 'PARCIAL' ? 'Parcial' : undefined}
+                    estadoEtiqueta={etiquetaEstadoAnticipo(estadoVisual(viewingAnticipo))}
                     prioridadBadgeClass={getPrioridadBadge(viewingAnticipo.prioridad)}
                 />
             )}
