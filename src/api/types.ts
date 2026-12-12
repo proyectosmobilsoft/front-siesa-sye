@@ -655,7 +655,7 @@ export interface Legalizacion {
   plc_traslado: string | null
 }
 
-export type EstadoRevisionGasto = 'RECHAZADO' | null
+export type EstadoRevisionGasto = 'RECHAZADO' | 'ANULADO' | null
 
 export interface LegalizacionGasto {
   id: number

@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ExternalLink, FileText, Image as ImagenIcono, Loader2, RefreshCw, Send, ThumbsUp, X } from 'lucide-react'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import type { Legalizacion, LegalizacionGasto } from '@/api/types'
@@ -61,6 +61,10 @@ export const LegalizacionesTab = () => {
         staleTime: 0,
         refetchOnMount: 'always',
     })
+    const gastosVisibles = (gastos.data ?? []).filter((g) => g.estado_revision !== 'ANULADO')
+    const totalGastosAbierta = gastosVisibles.reduce(
+        (total, g) => total + (g.estado_revision === 'RECHAZADO' ? 0 : g.valor), 0
+    )
 
     const conteo = useMemo(() => {
         const c: Record<string, number> = {}
@@ -68,6 +72,13 @@ export const LegalizacionesTab = () => {
         return c
     }, [lista.data])
     const visibles = useMemo(() => (lista.data ?? []).filter((l) => l.estado === filtro), [lista.data, filtro])
+    const gastosPorLegalizacion = useQueries({
+        queries: visibles.map((l) => ({
+            queryKey: ['anticipos-operativos', 'legalizaciones', l.id, 'gastos'],
+            queryFn: () => anticiposOperativosApi.legalizacionGastos(l.id),
+            staleTime: 15 * 1000,
+        })),
+    })
 
     // Abre en la pestaña donde hay algo por hacer (la del permiso de quien entra); si el usuario ya eligió una, no se mueve.
     const [eligioFiltro, setEligioFiltro] = useState(false)
@@ -195,15 +206,21 @@ export const LegalizacionesTab = () => {
                         ) : visibles.length === 0 ? (
                             <tr><td colSpan={8} className="py-14 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">Sin legalizaciones en este estado</td></tr>
                         ) : (
-                            visibles.map((l) => (
+                            visibles.map((l, i) => (
                                 <tr key={l.id} onClick={() => setAbierta(l)} className="cursor-pointer border-b border-border/40 transition-colors last:border-0 hover:bg-muted/30">
                                     <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-primary">{l.numero_anticipo ?? `#${l.anticipo_id}`}</td>
                                     <td className="px-4 py-3 font-medium text-foreground">{l.conductor}</td>
                                     <td className="whitespace-nowrap px-4 py-3 font-mono">{l.placa ?? '—'}</td>
                                     <td className="px-4 py-3 text-right font-mono">{formatters.currency(l.valor)}</td>
                                     <td className="px-4 py-3 text-right font-mono">
-                                        {formatters.currency(l.total_gastos)}
-                                        <span className="ml-1 text-[10px] text-muted-foreground">({l.n_gastos})</span>
+                                        {gastosPorLegalizacion[i].data ? (
+                                            <>
+                                                {formatters.currency(gastosPorLegalizacion[i].data!.reduce(
+                                                    (total, g) => total + (g.estado_revision === 'ANULADO' || g.estado_revision === 'RECHAZADO' ? 0 : g.valor), 0
+                                                ))}
+                                                <span className="ml-1 text-[10px] text-muted-foreground">({gastosPorLegalizacion[i].data!.filter((g) => g.estado_revision !== 'ANULADO').length})</span>
+                                            </>
+                                        ) : gastosPorLegalizacion[i].isPending ? '…' : '—'}
                                     </td>
                                     <td className="px-4 py-3"><span className={cn('rounded-full px-2.5 py-1 text-[10px] font-bold', COLOR[l.estado])}>{ETIQUETA[l.estado] ?? l.estado}</span></td>
                                     <td className="whitespace-nowrap px-4 py-3 font-mono font-bold">{l.plc_legalizacion ?? '—'}</td>
@@ -251,10 +268,10 @@ export const LegalizacionesTab = () => {
                                 <tbody>
                                     {gastos.isLoading ? (
                                         <tr><td colSpan={totalColumnasGastos} className="py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
-                                    ) : (gastos.data ?? []).length === 0 ? (
-                                        <tr><td colSpan={totalColumnasGastos} className="py-8 text-center text-muted-foreground">El conductor no registró gastos</td></tr>
+                                    ) : gastosVisibles.length === 0 ? (
+                                        <tr><td colSpan={totalColumnasGastos} className="py-8 text-center text-muted-foreground">No hay gastos para revisar</td></tr>
                                     ) : (
-                                        gastos.data!.map((g) => {
+                                        gastosVisibles.map((g) => {
                                             const esRechazado = g.estado_revision === 'RECHAZADO'
                                             return (
                                                 <tr key={g.id} className={cn('border-t border-border/40', esRechazado && 'bg-red-500/[0.04]')}>
@@ -317,8 +334,8 @@ export const LegalizacionesTab = () => {
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
-                                <span>Total gastos: <b className="font-mono text-foreground">{formatters.currency(abierta.total_gastos)}</b></span>
-                                <span>Saldo: <b className={cn('font-mono', abierta.valor - abierta.total_gastos < 0 ? 'text-red-600' : 'text-foreground')}>{formatters.currency(abierta.valor - abierta.total_gastos)}</b></span>
+                                <span>Total gastos: <b className="font-mono text-foreground">{gastos.data ? formatters.currency(totalGastosAbierta) : '—'}</b></span>
+                                <span>Saldo: <b className={cn('font-mono', abierta.valor - totalGastosAbierta < 0 ? 'text-red-600' : 'text-foreground')}>{gastos.data ? formatters.currency(abierta.valor - totalGastosAbierta) : '—'}</b></span>
                                 {abierta.plc_traslado && <span><FileText className="mr-1 inline h-3.5 w-3.5" />Traslado {abierta.plc_traslado}</span>}
                                 {abierta.plc_legalizacion && <span><FileText className="mr-1 inline h-3.5 w-3.5" />PLC {abierta.plc_legalizacion}</span>}
                             </div>

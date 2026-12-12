@@ -41,7 +41,11 @@ export const TrazabilidadEgreso = ({ solicitudId, valorDesembolsado }: { solicit
     if (q.isLoading) return <div className="py-6 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-muted-foreground" /></div>
     if (q.isError) return <p className="py-4 text-center text-xs text-red-600"><AlertCircle className="mr-1 inline h-4 w-4" />No se pudo consultar en qué se gastó</p>
 
-    const filas = q.data ?? []
+    const filas = (q.data ?? []).map((d) => {
+        const gastos = d.gastos.filter((g) => g.estado_revision !== 'ANULADO')
+        const total_gastos = gastos.reduce((total, g) => total + (g.estado_revision === 'RECHAZADO' ? 0 : g.valor), 0)
+        return { ...d, gastos, total_gastos, saldo: d.valor - total_gastos }
+    })
     const dispersado = filas.reduce((s, d) => s + d.valor, 0)
     const gastado = filas.reduce((s, d) => s + d.total_gastos, 0)
     const sinDispersar = valorDesembolsado - dispersado
