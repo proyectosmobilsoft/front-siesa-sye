@@ -603,6 +603,7 @@ export interface EgresoDispersable {
   desembolso_docto: string
   estado: string
   solicitante: string | null
+  usuario_id?: number | null
   valor_total: number
   dispersado: number
   disponible: number

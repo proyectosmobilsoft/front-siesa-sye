@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ChevronRight, Edit2, Hash, ListChecks, Loader2, Plus, Send, Trash2, Truck, Users, X } from 'lucide-react'
 import { TrazabilidadEgreso } from './TrazabilidadEgreso'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
-import type { DispersionItemPayload, PesoConductor } from '@/api/types'
+import type { DispersionItemPayload, EgresoDispersable, PesoConductor } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { FechaInput } from '@/components/ui/fecha-input'
@@ -14,7 +14,7 @@ import { Pestanas } from '@/components/ui/pestanas'
 import { aviso } from '@/store/avisosStore'
 import { formatters } from '@/utils/formatters'
 
-// Dispersión de un egreso desembolsado: quien recibió el dinero lo reparte entre conductores de una sola vez
+// Dispersión de los egresos desembolsados de un solicitante: quien recibió el dinero lo reparte entre conductores
 // (formulario adaptado del anticipo de Vehiman). Cada conductor legaliza después su parte desde la app.
 
 interface Fila {
@@ -44,6 +44,18 @@ const filaVacia = (): Fila => ({
     valor: '',
 })
 const soloDigitos = (v: string) => v.replace(/\D/g, '')
+const claveSolicitante = (e: EgresoDispersable) => {
+    if (e.usuario_id != null) return `usuario:${e.usuario_id}`
+    const nombre = e.solicitante?.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLocaleLowerCase('es-CO')
+    return nombre ? `nombre:${nombre}` : `egreso:${e.id}`
+}
+
+interface GrupoEgresos {
+    clave: string
+    solicitante: string
+    egresos: EgresoDispersable[]
+    disponible: number
+}
 
 const Campo = ({ etiqueta, opcional, children }: { etiqueta: string; opcional?: boolean; children: React.ReactNode }) => (
     <label className="flex min-w-0 flex-col gap-1.5">
@@ -67,7 +79,7 @@ export const DispersionTab = () => {
         staleTime: 5 * 60 * 1000,
     })
 
-    const [egresoId, setEgresoId] = useState('')
+    const [solicitanteClave, setSolicitanteClave] = useState('')
     const [fecha, setFecha] = useState(hoyIso)
     const [hora, setHora] = useState(horaAhora)
     const [borrador, setBorrador] = useState<Fila>(filaVacia)
@@ -86,22 +98,45 @@ export const DispersionTab = () => {
         [catalogos.data?.tramos]
     )
 
-    const egreso = egresos.data?.find((e) => String(e.id) === egresoId)
-    // Tablero de dispersiones hechas: egresos con algo ya repartido; el elegido arriba se abre solo.
+    const grupos = useMemo(() => {
+        const porSolicitante = new Map<string, GrupoEgresos>()
+        for (const e of egresos.data ?? []) {
+            if (e.estado !== 'DESEMBOLSADO' || e.disponible <= 0) continue
+            const clave = claveSolicitante(e)
+            const grupo = porSolicitante.get(clave)
+            if (grupo) {
+                grupo.egresos.push(e)
+                grupo.disponible += e.disponible
+            } else {
+                porSolicitante.set(clave, {
+                    clave,
+                    solicitante: e.solicitante?.trim() || 'Sin solicitante',
+                    egresos: [e],
+                    disponible: e.disponible,
+                })
+            }
+        }
+        return [...porSolicitante.values()].map((grupo) => ({
+            ...grupo,
+            egresos: grupo.egresos.sort((a, b) => a.id - b.id),
+        }))
+    }, [egresos.data])
+    const grupo = grupos.find((g) => g.clave === solicitanteClave)
+    // Tablero de dispersiones hechas: permanece agrupado por egreso.
     const [tableroAbiertos, setTableroAbiertos] = useState<Set<number>>(new Set())
     const conDispersiones = useMemo(() => (egresos.data ?? []).filter((e) => e.dispersado > 0), [egresos.data])
-    const tableroAbierto = (id: number) => tableroAbiertos.has(id) || String(id) === egresoId
+    const tableroAbierto = (id: number) => tableroAbiertos.has(id) || !!grupo?.egresos.some((e) => e.id === id)
     const alternarTablero = (id: number) =>
         setTableroAbiertos((prev) => {
             const s = new Set(prev)
             if (tableroAbierto(id)) {
                 s.delete(id)
-                if (String(id) === egresoId) setEgresoId('')
+                if (grupo?.egresos.some((e) => e.id === id)) setSolicitanteClave('')
             } else s.add(id)
             return s
         })
     const total = useMemo(() => filas.reduce((s, f) => s + (Number(f.valor) || 0), 0), [filas])
-    const restante = (egreso?.disponible ?? 0) - total
+    const restante = (grupo?.disponible ?? 0) - total
 
     const cambiarBorrador = (cambio: Partial<Fila>) => {
         setErrorForm(null)
@@ -224,9 +259,9 @@ export const DispersionTab = () => {
 
     const dispersar = async () => {
         setError(null)
-        if (!egreso) return setError('Elija el egreso que va a dispersar')
+        if (!grupo) return setError('Elija el solicitante que va a dispersar')
         if (filas.length === 0) return setError('Agregue al menos un conductor al listado')
-        if (restante < 0) return setError('El total supera lo disponible del egreso')
+        if (restante < 0) return setError('El total supera lo disponible del solicitante')
 
         const items: DispersionItemPayload[] = []
         for (const [i, f] of filas.entries()) {
@@ -245,17 +280,65 @@ export const DispersionTab = () => {
             })
         }
 
+        const planes = grupo.egresos.map((egreso) => ({ egreso, items: [] as DispersionItemPayload[], pendientes: [] as Fila[] }))
+        let indice = 0
+        let disponibleCentavos = Math.round(planes[0].egreso.disponible * 100)
+        for (const [i, item] of items.entries()) {
+            let valorCentavos = Math.round(item.valor * 100)
+            let toneladasRestantes = item.toneladas
+            while (valorCentavos > 0) {
+                while (disponibleCentavos <= 0 && indice < planes.length - 1) {
+                    indice++
+                    disponibleCentavos = Math.round(planes[indice].egreso.disponible * 100)
+                }
+                if (disponibleCentavos <= 0) return setError('El total supera lo disponible del solicitante')
+                const parteCentavos = Math.min(valorCentavos, disponibleCentavos)
+                const toneladas = toneladasRestantes == null ? null : parteCentavos === valorCentavos
+                    ? toneladasRestantes
+                    : Number((toneladasRestantes * parteCentavos / valorCentavos).toFixed(3))
+                const parte = { ...item, valor: parteCentavos / 100, toneladas }
+                planes[indice].items.push(parte)
+                planes[indice].pendientes.push({
+                    ...filas[i],
+                    clave: ++contador,
+                    valor: String(parte.valor),
+                    toneladas: toneladas == null ? '' : String(toneladas),
+                })
+                valorCentavos -= parteCentavos
+                disponibleCentavos -= parteCentavos
+                if (toneladasRestantes != null && toneladas != null) {
+                    toneladasRestantes = Number((toneladasRestantes - toneladas).toFixed(3))
+                }
+            }
+        }
+
+        const conItems = planes.filter((plan) => plan.items.length > 0)
+        const enviados: string[] = []
         setEnviando(true)
         try {
-            const r = await anticiposOperativosApi.dispersar(egreso.id, { tipo: 'TRANSPORTE', fecha, hora, items })
-            aviso.exito(`Dispersados ${formatters.currency(r.total)} entre ${items.length} ${items.length === 1 ? 'conductor' : 'conductores'}`)
+            for (const plan of conItems) {
+                try {
+                    await anticiposOperativosApi.dispersar(plan.egreso.id, { tipo: 'TRANSPORTE', fecha, hora, items: plan.items })
+                    enviados.push(plan.egreso.numero_anticipo)
+                } catch (err: unknown) {
+                    if (enviados.length > 0) {
+                        setFilas(conItems.slice(enviados.length).flatMap((pendiente) => pendiente.pendientes))
+                        cancelarEdicion()
+                    }
+                    const respuesta = (err as { response?: { data?: { message?: string } } }).response
+                    const detalle = respuesta?.data?.message || 'No se pudo dispersar'
+                    const pendientes = conItems.slice(enviados.length).map((pendiente) => pendiente.egreso.numero_anticipo)
+                    setError(enviados.length > 0
+                        ? `Sí quedaron dispersados: ${enviados.join(', ')}. Falló ${plan.egreso.numero_anticipo}: ${detalle}. Pendientes: ${pendientes.join(', ')}. Revisa el saldo antes de reintentar.`
+                        : `Falló ${plan.egreso.numero_anticipo}: ${detalle}. Pendientes: ${pendientes.join(', ')}.`)
+                    return
+                }
+            }
+            aviso.exito(`Dispersados ${formatters.currency(total)} entre ${filas.length} ${filas.length === 1 ? 'conductor' : 'conductores'}`)
             setFilas([])
             cancelarEdicion()
-            void queryClient.invalidateQueries({ queryKey: ['anticipos-operativos'] })
-        } catch (err: unknown) {
-            const respuesta = (err as { response?: { data?: { message?: string } } }).response
-            setError(respuesta?.data?.message || 'No se pudo dispersar')
         } finally {
+            await queryClient.invalidateQueries({ queryKey: ['anticipos-operativos'] })
             setEnviando(false)
         }
     }
@@ -298,11 +381,11 @@ export const DispersionTab = () => {
                     </div>
 
                     <Campo etiqueta="Egreso a dispersar">
-                        <Select value={egresoId} onChange={(e) => { setEgresoId(e.target.value); setError(null) }}>
+                        <Select value={solicitanteClave} onChange={(e) => { setSolicitanteClave(e.target.value); setError(null) }}>
                             <option value="">Selecciona…</option>
-                            {egresos.data?.filter((e) => e.estado === 'DESEMBOLSADO').map((e) => (
-                                <option key={e.id} value={e.id} disabled={e.disponible <= 0}>
-                                    {e.desembolso_docto} · {e.numero_anticipo} · {e.solicitante} · disp. {formatters.currency(e.disponible)}
+                            {grupos.map((g) => (
+                                <option key={g.clave} value={g.clave}>
+                                    {g.solicitante} · disp. {formatters.currency(g.disponible)} ({g.egresos.map((e) => e.numero_anticipo).join(' + ')})
                                 </option>
                             ))}
                         </Select>
@@ -452,19 +535,19 @@ export const DispersionTab = () => {
                             Listado a dispersar ({filas.length})
                         </h2>
                     </div>
-                    {egreso && (
+                    {grupo && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 font-mono text-xs font-bold text-primary">
                             <Hash className="h-3 w-3" />
-                            {egreso.desembolso_docto}
+                            {grupo.egresos.map((e) => e.numero_anticipo).join(' + ')}
                         </span>
                     )}
                 </div>
 
-                {/* Franja de saldo del egreso */}
-                {egreso && (
+                {/* Franja de saldo del solicitante */}
+                {grupo && (
                     <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5 text-xs">
                         <span className="rounded-full bg-[var(--nu-fill)] px-3 py-1 text-muted-foreground">
-                            Disponible: <strong className="font-mono text-foreground">{formatters.currency(egreso.disponible)}</strong>
+                            Disponible: <strong className="font-mono text-foreground">{formatters.currency(grupo.disponible)}</strong>
                         </span>
                         <span className="rounded-full bg-primary/10 px-3 py-1 text-primary">
                             A dispersar: <strong className="font-mono">{formatters.currency(total)}</strong>
@@ -587,7 +670,7 @@ export const DispersionTab = () => {
                             type="button"
                             className="nu-btn nu-btn-primary gap-2"
                             onClick={() => void dispersar()}
-                            disabled={enviando || !egreso || filas.length === 0 || restante < 0}
+                            disabled={enviando || !grupo || filas.length === 0 || restante < 0}
                         >
                             {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                             Dispersar {filas.length > 0 ? `(${filas.length})` : ''}
