@@ -388,7 +388,7 @@ export const navigation: NavItem[] = [
     icon: MessagesSquare,
     subItems: [
       { name: 'Mis tickets', href: '/tickets/mis', icon: Ticket, subtitle: 'Seguimiento de tus reportes' },
-      { name: 'Tablero de tickets', href: '/tickets/aprobador', icon: ClipboardList, subtitle: 'Aprobación y seguimiento de tickets', permiso: PERMISOS.APROBADOR_TICKETS },
+      { name: 'Tablero de tickets', href: '/tickets/aprobador', icon: ClipboardList, subtitle: 'Atención y seguimiento de tickets', permiso: PERMISOS.APROBADOR_TICKETS },
     ],
   },
   {

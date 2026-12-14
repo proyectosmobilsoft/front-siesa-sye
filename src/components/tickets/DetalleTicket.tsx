@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Ticket } from '@/api/tickets'
 import { CapturaProtegida } from './CapturaProtegida'
 import { ComentariosTicket } from './ComentariosTicket'
+import { etiquetaEstado } from './estadoTicket'
 
 const rotulo = (valor: string) => valor.replace(/_/g, ' ')
 const fecha = (valor: string) => new Date(valor).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'medium' })
@@ -18,7 +19,7 @@ function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode })
   return <div className="grid grid-cols-[9rem_1fr] gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><dt className="text-muted-foreground">{etiqueta}</dt><dd className="min-w-0 break-words font-medium">{children}</dd></div>
 }
 
-/** Toda la información del ticket: cuándo se publicó, quién, estado, quién y cuándo lo aprobó, rechazó, tomó o cerró. */
+/** Información del ticket y seguimiento de su atención. */
 export function InfoTicket({ ticket }: { ticket: Ticket }) {
   const extra = ticket.contexto ? contextoComoLista(ticket.contexto) : []
   return <div className="space-y-3">
@@ -27,11 +28,12 @@ export function InfoTicket({ ticket }: { ticket: Ticket }) {
       <Fila etiqueta="Publicado">{fecha(ticket.created_at)}</Fila>
       <Fila etiqueta="Reportado por">{ticket.reportado_por_nombre || '—'}</Fila>
       <Fila etiqueta="Categoría">{ticket.categoria} · prioridad {ticket.prioridad}</Fila>
-      <Fila etiqueta="Estado"><span className="capitalize">{rotulo(ticket.estado)}</span> · etapa <span className="capitalize">{rotulo(ticket.pipeline_estado)}</span></Fila>
-      {ticket.aprobado_at && <Fila etiqueta="Aprobado">{fecha(ticket.aprobado_at)}{ticket.aprobado_por_nombre ? ` · ${ticket.aprobado_por_nombre}` : ''}</Fila>}
-      {ticket.rechazado_at && <Fila etiqueta="Rechazado">{fecha(ticket.rechazado_at)}{ticket.rechazado_por_nombre ? ` · ${ticket.rechazado_por_nombre}` : ''}</Fila>}
+      <Fila etiqueta="Estado">{etiquetaEstado(ticket.estado, ticket.pipeline_estado)}</Fila>
+      {ticket.rechazado_at && <Fila etiqueta="Descartado">{fecha(ticket.rechazado_at)}{ticket.rechazado_por_nombre ? ` · ${ticket.rechazado_por_nombre}` : ''}</Fila>}
       {ticket.estado === 'rechazado' && <Fila etiqueta="Motivo"><span className="capitalize">{rotulo(ticket.razon_rechazo ?? '')}</span>{ticket.motivo_rechazo ? ` · ${ticket.motivo_rechazo}` : ''}</Fila>}
       {ticket.tomado_at && <Fila etiqueta="Tomado">{fecha(ticket.tomado_at)}{ticket.tomado_por_nombre ? ` · ${ticket.tomado_por_nombre}` : ''}{ticket.tipo_trabajo ? ` · ${ticket.tipo_trabajo}` : ''}</Fila>}
+      {ticket.listo_at && <Fila etiqueta="Listo">{fecha(ticket.listo_at)}</Fila>}
+      {ticket.horas_invertidas != null && <Fila etiqueta="Horas invertidas">{ticket.horas_invertidas} h</Fila>}
       {ticket.solucionado_at && <Fila etiqueta="Cerrado">{fecha(ticket.solucionado_at)}{ticket.solucionado_por_nombre ? ` · ${ticket.solucionado_por_nombre}` : ''}</Fila>}
       <Fila etiqueta="Última actualización">{fecha(ticket.updated_at)}</Fila>
       {ticket.ruta && <Fila etiqueta="Pantalla">{ticket.ruta}</Fila>}

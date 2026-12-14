@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { ticketsApi, type NotificacionTicket, type Ticket } from '@/api/tickets'
 import { DetalleTicketModal } from './DetalleTicket'
+import { etiquetaEstado } from './estadoTicket'
 
 const codigo = (id: number) => `INC-${String(id).padStart(6, '0')}`
 const fecha = (v: string) => new Date(v).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
@@ -44,7 +45,7 @@ export function CampanaTickets() {
         <ul className="max-h-96 space-y-1 overflow-y-auto">{items.map((n) => <li key={n.id}>
           <button type="button" onClick={() => void abrir(n)} className="w-full rounded-lg p-2 text-left text-sm hover:bg-muted">
             <p className="font-semibold">{codigo(n.id)} · {n.titulo}</p>
-            <p className="line-clamp-2 text-xs text-muted-foreground">{n.ultimo_comentario ? `${n.ultimo_autor}: ${n.ultimo_comentario}` : `Estado: ${n.estado.replace(/_/g, ' ')} · ${n.pipeline_estado.replace(/_/g, ' ')}`}</p>
+            <p className="line-clamp-2 text-xs text-muted-foreground">{n.ultimo_comentario ? `${n.ultimo_autor}: ${n.ultimo_comentario}` : `Estado: ${etiquetaEstado(n.estado, n.pipeline_estado)}`}</p>
             <p className="text-[10px] text-muted-foreground">{fecha(n.updated_at)}</p>
           </button></li>)}</ul>}
     </div>}
