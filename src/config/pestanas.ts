@@ -26,11 +26,18 @@ export function etiquetaDe(key: string) {
   return { label: texto.charAt(0).toUpperCase() + texto.slice(1), icon: undefined }
 }
 
-/** Abre (o actualiza la URL de) la pestaña. Devuelve null si ya hay MAX_PESTANAS y esta es nueva. */
+/**
+ * Abre (o actualiza la URL de) la pestaña. Si ya hay MAX_PESTANAS y esta es nueva, cierra la primera
+ * (la más antigua, sin contar Inicio) para hacerle lugar, en vez de bloquear la navegación.
+ */
 export function abrirPestana(tabs: Pestana[], key: string, url: string): Pestana[] | null {
   const indice = tabs.findIndex((t) => t.key === key)
   if (indice >= 0) return tabs.map((t, i) => (i === indice ? { key, url } : t))
-  if (tabs.length >= MAX_PESTANAS) return null
+  if (tabs.length >= MAX_PESTANAS) {
+    const sobra = tabs.findIndex((t) => t.key !== INICIO.key)
+    if (sobra < 0) return null
+    return [...tabs.filter((_, i) => i !== sobra), { key, url }]
+  }
   return [...tabs, { key, url }]
 }
 
