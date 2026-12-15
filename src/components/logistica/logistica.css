@@ -16,3 +16,15 @@
 @media (prefers-reduced-motion: reduce) {
   .rc-marker-pulse span { animation: none; }
 }
+
+/* Globo del RC en el mapa: se despliega a la izquierda del punto (no encima), con la flecha hacia él. */
+.rc-popup-izq .leaflet-popup-tip-container { display: none; }
+.rc-popup-izq .leaflet-popup-content-wrapper {
+  position: relative;
+  transform: translate(calc(-50% - 24px), calc(50% + 20px));
+}
+.rc-popup-izq .leaflet-popup-content-wrapper::after {
+  content: ''; position: absolute; top: 50%; right: -9px; margin-top: -9px;
+  border: 9px solid transparent; border-right: 0; border-left-color: #fff;
+}
+.rc-popup-izq .leaflet-popup-close-button { z-index: 1; }

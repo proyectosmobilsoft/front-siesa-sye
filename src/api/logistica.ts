@@ -214,7 +214,12 @@ export interface DetalleReciboUbicacion {
   numero_rc: number
   id_co: string
   notas: string | null
-  facturas: { factura: string; emision: string | null; vence: string | null; aplicado: number; descuento_pp: number; condicion_pago_id: string | null; condicion_pago: string | null }[]
+  facturas: {
+    factura: string; emision: string | null; vence: string | null; aplicado: number; descuento_pp: number
+    condicion_pago_id: string | null; condicion_pago: string | null
+    /** Mercancía transportada de la factura (sin servicios); puede venir vacía si SIESA no la devolvió */
+    items?: { item: number; referencia: string | null; descripcion: string; unidad: string | null; cantidad: number; kg: number }[]
+  }[]
   medios_pago: { medio: string; valor: number }[]
 }
 export interface RespuestaUbicacionRc {

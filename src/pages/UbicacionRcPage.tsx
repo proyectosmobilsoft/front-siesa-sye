@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import { hoyLocalIso, useFechasLimite } from '@/hooks/useFechasLimite'
 import { CuerpoConsulta, SelectorRango, Tarjeta } from '@/components/tablero/comun'
 import { rangoDePreset, type PresetRango } from '@/components/tablero/formato'
-import { logisticaApi, type ConductorUbicacion, type ReciboUbicacion } from '@/api/logistica'
+import { logisticaApi, type ConductorUbicacion, type DetalleReciboUbicacion, type ReciboUbicacion } from '@/api/logistica'
 import { useCuadrantesLogistica } from '@/components/logistica/useLogistica'
 import { MapaUbicacionRc } from '@/components/logistica/MapaUbicacionRc'
 import { CondicionPagoChip } from '@/components/asignacionCobro/CondicionPagoChip'
@@ -31,32 +31,80 @@ const MEDIOS: [string, string][] = [['EF', 'Efectivo'], ['CG', 'Transferencia'],
 const nombreMedio = (id: string) => MEDIOS.find(([p]) => id.toUpperCase().startsWith(p))?.[1] ?? id
 const fechaCorta = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—')
 
-/** Lo que se pagó en el RC: facturas cruzadas (con condición de pago y vencimiento) y medios de pago. */
+/** Las notas del RC llegan en una sola línea separada por «|»: se muestran una por renglón, con el mismo texto. */
+const partesNota = (nota: string) => nota.split('|').map(parte => parte.trim()).filter(Boolean)
+const Seccion = ({ titulo, children }: { titulo: ReactNode; children: ReactNode }) => <section className="space-y-2">
+  <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{titulo}</h4>
+  {children}
+</section>
+
+const numero = (n: number) => n.toLocaleString('es-CO', { maximumFractionDigits: 2 })
+
+/** Mercancía que viajó con la factura: cuántas unidades de cada ítem y el peso. Con pocos ítems va abierto. */
+function ItemsTransportados({ items }: { items: NonNullable<NonNullable<DetalleReciboUbicacion['facturas'][number]['items']>> }) {
+  if (items.length === 0) return null
+  const kgTotal = items.reduce((suma, i) => suma + i.kg, 0)
+  return <details open={items.length <= 5} className="group border-t border-border/60 pt-2 sm:col-span-2">
+    <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-muted-foreground">
+      <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
+      Ítems transportados ({items.length}){kgTotal > 0 && <span className="font-normal"> · {numero(kgTotal)} kg</span>}
+    </summary>
+    <ul className="mt-1.5 divide-y divide-border/50">
+      {items.map(i => <li key={`${i.item}-${i.unidad}`} className="flex items-start justify-between gap-3 py-1.5">
+        <span className="min-w-0">
+          <span className="block break-words font-medium text-foreground/90">{i.descripcion}</span>
+          {i.referencia && <span className="block text-[11px] text-muted-foreground">Ref. {i.referencia}</span>}
+        </span>
+        <span className="shrink-0 text-right tabular-nums">
+          <span className="block font-semibold">{numero(i.cantidad)}{i.unidad ? ` ${i.unidad}` : ''}</span>
+          {i.kg > 0 && <span className="block text-[11px] text-muted-foreground">{numero(i.kg)} kg</span>}
+        </span>
+      </li>)}
+    </ul>
+  </details>
+}
+
+/** Lo que se pagó en el RC: facturas cruzadas (con condición de pago y vencimiento), medios de pago y notas. */
 function DetalleRc({ rowid }: { rowid: number }) {
   const q = useQuery({ queryKey: ['logistica', 'ubicacion-rc', 'detalle', rowid], queryFn: () => logisticaApi.detalleUbicacionRc(rowid), staleTime: 5 * 60_000 })
   if (q.isLoading) return <div className="bg-muted/30 px-4 py-3 text-xs text-muted-foreground">Cargando detalle…</div>
   if (q.isError || !q.data) return <div className="bg-muted/30 px-4 py-3 text-xs text-destructive">No se pudo cargar el detalle del RC.</div>
   const d = q.data
-  return <div className="space-y-3 bg-muted/30 px-4 py-3 text-xs">
-    <div>
-      <p className="mb-1.5 font-semibold uppercase tracking-wide text-muted-foreground">Facturas pagadas ({d.facturas.length})</p>
+  return <div className="space-y-4 border-l-4 border-primary/40 bg-muted/30 px-4 py-4 text-xs">
+    <Seccion titulo={<>Facturas pagadas ({d.facturas.length})</>}>
       {d.facturas.length === 0 ? <p className="text-muted-foreground">Sin facturas cruzadas (anticipo).</p> :
-        <div className="space-y-1.5">{d.facturas.map(f => <div key={f.factura} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 ring-1 ring-border/60">
-          <span className="min-w-0">
-            <span className="font-mono font-semibold">{f.factura}</span>
-            <span className="ml-2 text-muted-foreground">emitida {fechaCorta(f.emision)} · vence {fechaCorta(f.vence)}</span>
-            <span className="mt-1 block"><CondicionPagoChip id={f.condicion_pago_id} descripcion={f.condicion_pago} /></span>
-          </span>
-          <span className="text-right tabular-nums">
-            <span className="block font-semibold">{formatters.currency(f.aplicado)}</span>
-            {f.descuento_pp > 0 && <span className="block text-emerald-700 dark:text-emerald-300">desc. pronto pago {formatters.currency(f.descuento_pp)}</span>}
-          </span>
+        <div className="space-y-2">{d.facturas.map(f => <div key={f.factura} className="grid gap-x-4 gap-y-2 rounded-xl bg-card p-3 ring-1 ring-border/60 sm:grid-cols-[1fr_auto]">
+          <div className="min-w-0 space-y-1.5">
+            <p className="font-mono text-sm font-semibold">{f.factura}</p>
+            <CondicionPagoChip id={f.condicion_pago_id} descripcion={f.condicion_pago} />
+            <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-muted-foreground">
+              <div className="flex gap-1"><dt>Emitida</dt><dd className="font-medium text-foreground/80">{fechaCorta(f.emision)}</dd></div>
+              <div className="flex gap-1"><dt>Vence</dt><dd className="font-medium text-foreground/80">{fechaCorta(f.vence)}</dd></div>
+            </dl>
+          </div>
+          <ItemsTransportados items={f.items ?? []} />
+          <div className="border-t border-border/60 pt-2 tabular-nums sm:border-0 sm:pt-0 sm:text-right">
+            <p className="text-sm font-semibold">{formatters.currency(f.aplicado)}</p>
+            {f.descuento_pp > 0 && <p className="text-emerald-700 dark:text-emerald-300">Desc. pronto pago {formatters.currency(f.descuento_pp)}</p>}
+          </div>
         </div>)}</div>}
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {d.medios_pago.map(m => <span key={m.medio} className="rounded-full bg-card px-2.5 py-1 ring-1 ring-border/60"><b>{nombreMedio(m.medio)}</b> <span className="text-muted-foreground">({m.medio})</span> {formatters.currency(m.valor)}</span>)}
-    </div>
-    {d.notas && <p className="break-words text-muted-foreground"><b className="text-foreground/80">Notas:</b> {d.notas}</p>}
+    </Seccion>
+    {d.medios_pago.length > 0 && <Seccion titulo={<>Medios de pago ({d.medios_pago.length})</>}>
+      <ul className="flex flex-wrap gap-2">
+        {d.medios_pago.map(m => <li key={m.medio} className="rounded-full bg-card px-3 py-1.5 ring-1 ring-border/60"><b>{nombreMedio(m.medio)}</b> <span className="text-muted-foreground">({m.medio})</span> <span className="font-semibold tabular-nums">{formatters.currency(m.valor)}</span></li>)}
+      </ul>
+    </Seccion>}
+    {d.notas && <Seccion titulo="Notas">
+      <ul className="space-y-1 rounded-xl bg-card p-3 ring-1 ring-border/60">
+        {partesNota(d.notas).map((parte, i) => {
+          const corte = parte.indexOf(': ')
+          return <li key={i} className="flex gap-2 break-words text-muted-foreground">
+            <span aria-hidden className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" />
+            <span>{corte > 0 ? <><b className="text-foreground/80">{parte.slice(0, corte)}:</b> {parte.slice(corte + 2)}</> : parte}</span>
+          </li>
+        })}
+      </ul>
+    </Seccion>}
   </div>
 }
 
@@ -180,7 +228,7 @@ export const UbicacionRcPage = () => {
                     const aproximada = conPunto(r) && (r.ubicacion.fuente === 'ULTIMA_CONOCIDA' || r.ubicacion.simulada)
                     return <Fragment key={r.rowid_rc}><button type="button" aria-expanded={seleccionado === r.rowid_rc}
                       onClick={() => setSeleccionado(seleccionado === r.rowid_rc ? null : r.rowid_rc)}
-                      className={`flex w-full flex-col gap-1.5 px-4 py-3 text-left text-sm hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between ${seleccionado === r.rowid_rc ? 'bg-primary/10 ring-1 ring-inset ring-primary/30' : ''}`}>
+                      className={`flex w-full flex-col gap-1.5 border-l-4 px-4 py-3 text-left text-sm hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between ${seleccionado === r.rowid_rc ? 'border-primary bg-primary/5' : 'border-transparent'}`}>
                       <span className="min-w-0"><span className="font-semibold">{r.id_co}-{r.numero_rc}</span><span className="ml-2 text-xs text-muted-foreground">{hora(r.fecha)}</span>
                         <span className="block truncate text-xs text-muted-foreground">{r.cliente}</span></span>
                       <span className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end"><span className="font-medium tabular-nums">{formatters.currency(r.valor)}</span>

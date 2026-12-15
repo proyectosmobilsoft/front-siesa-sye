@@ -40,7 +40,7 @@ function PuntoElegido({ recibo }: { recibo: ReciboConPunto }) {
         pathOptions={{ color: 'hsl(var(--primary))', fillColor: 'hsl(var(--primary))', fillOpacity: 0.13, weight: 1 }} />}
     <Marker ref={marcador} position={[ubicacion.lat, ubicacion.lon]}
       icon={L.divIcon({ className: 'rc-marker-pulse', html: '<span></span>', iconSize: [20, 20], iconAnchor: [10, 10] })}>
-      <Popup>
+      <Popup className="rc-popup-izq" minWidth={230} maxWidth={280}>
         <div className="space-y-1 text-sm">
           <strong>RC {recibo.id_co}-{recibo.numero_rc} se hizo aquí</strong>
           <div>{recibo.cliente} · {hora}</div>
