@@ -594,15 +594,18 @@ function TableroConductoresRC({
   // Facturas a crédito entregadas sin RC en el mismo rango: salen como filas "Entregado sin RC" dentro de cada conductor.
   // Si la consulta falla (sin permiso o API vieja) el tablero sale igual con solo los RC.
   const [entregas, setEntregas] = useState<EntregadaSinRc[]>([])
+  // La consulta no filtra por C.O.: con un C.O. puntual activo solo salen las entregas de ese centro (NC-000055).
+  const { centroOperacionActivo } = useAuthStore()
+  const coActivo = coPuntual(centroOperacionActivo)
   useEffect(() => {
     if (!resumen?.fecha_inicial) { setEntregas([]); return }
     let vigente = true
     asignacionCobroApi
       .entregadasSinRc({ desde: resumen.fecha_inicial, hasta: resumen.fecha_final })
-      .then((r) => { if (vigente) setEntregas(r) })
+      .then((r) => { if (vigente) setEntregas(coActivo ? r.filter((e) => String(e.id_co).trim() === coActivo) : r) })
       .catch(() => { if (vigente) setEntregas([]) })
     return () => { vigente = false }
-  }, [resumen?.fecha_inicial, resumen?.fecha_final])
+  }, [resumen?.fecha_inicial, resumen?.fecha_final, coActivo])
   const esDelConductor = (c: Pick<ResumenConductoresDiaItem, 'conductor_id' | 'usuario_creacion'>, e: EntregadaSinRc) =>
     (c.conductor_id != null && e.conductor_id === c.conductor_id) ||
     (!!e.usuario_siesa && e.usuario_siesa.trim().toLowerCase() === c.usuario_creacion.trim().toLowerCase())
