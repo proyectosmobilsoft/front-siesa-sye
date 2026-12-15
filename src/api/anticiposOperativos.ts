@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -17,6 +17,14 @@ export const anticiposOperativosApi = {
 
   pesoConductor: async (id: number): Promise<PesoConductor> => {
     const response = await apiClient.get<{ success: boolean; data: PesoConductor }>(`/anticipos-operativos/dispersion/peso-conductor/${id}`, { silenciarAviso: true })
+    return response.data.data
+  },
+
+  estimarFijos: async (tramoId: number, maquinariaCod: number, toneladas: number | null): Promise<EstimacionFijos> => {
+    const response = await apiClient.get<{ success: boolean; data: EstimacionFijos }>('/anticipos-operativos/dispersion/estimar-fijos', {
+      params: { tramo_id: tramoId, maquinaria_cod: maquinariaCod, ...(toneladas ? { toneladas } : {}) },
+      silenciarAviso: true,
+    })
     return response.data.data
   },
 

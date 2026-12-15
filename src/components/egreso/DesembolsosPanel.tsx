@@ -32,7 +32,7 @@ export const DesembolsosPanel = ({ anticipo, totalColumnas, puedeDesembolsar, on
             <span className="text-xs font-semibold uppercase tracking-wider text-foreground">Desembolsos</span>
           </div>
 
-          <DesembolsosLista anticipoId={anticipo.id} />
+          <DesembolsosLista anticipoId={anticipo.id} resumenEnFila />
 
           {conSaldo && puedeDesembolsar && (
             <div className="mt-3 flex justify-end">

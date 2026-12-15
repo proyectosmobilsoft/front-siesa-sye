@@ -1471,7 +1471,7 @@ export const EgresoPage = () => {
                                             {table.getHeaderGroups().map((headerGroup) => (
                                                 <tr key={headerGroup.id} className="border-b border-border">
                                                     {headerGroup.headers.map((header) => (
-                                                        <th key={header.id} className="whitespace-nowrap bg-muted/70 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs shadow-[inset_0_-1px_0_hsl(var(--border))]">
+                                                        <th key={header.id} className="whitespace-nowrap bg-muted px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shadow-[inset_0_-1px_0_hsl(var(--border))]">
                                                             {header.isPlaceholder
                                                                 ? null
                                                                 : flexRender(header.column.columnDef.header, header.getContext())}

@@ -93,6 +93,14 @@ export const DispersionTab = () => {
     const toneladasManualRef = useRef(false)
     const pesoReqRef = useRef(0)
 
+    const toneladasBorrador = Number(borrador.toneladas.replace(',', '.')) || null
+    const estimacion = useQuery({
+        queryKey: ['anticipos-operativos', 'dispersion', 'estimar-fijos', borrador.tramoId, borrador.vehiculoId, toneladasBorrador],
+        queryFn: () => anticiposOperativosApi.estimarFijos(Number(borrador.tramoId), Number(borrador.vehiculoId), toneladasBorrador),
+        enabled: !!borrador.tramoId && !!borrador.vehiculoId,
+        staleTime: 60 * 1000,
+    })
+
     const opcionesTramos = useMemo(
         () => (catalogos.data?.tramos ?? []).map((t) => ({ value: String(t.id), label: t.nombre })),
         [catalogos.data?.tramos]
@@ -230,7 +238,12 @@ export const DispersionTab = () => {
             if (filas.length >= 50) return setErrorForm('Máximo 50 conductores por dispersión')
             setFilas((prev) => [...prev, { ...borrador, clave: ++contador }])
         }
-        setBorrador(filaVacia())
+        // Al agregar (no al editar) se conserva el viaje: el siguiente conductor casi siempre va al mismo tramo.
+        setBorrador(
+            editandoClave == null
+                ? { ...filaVacia(), tramoId: borrador.tramoId, tipoTramoId: borrador.tipoTramoId, salida: borrador.salida, llegada: borrador.llegada }
+                : filaVacia()
+        )
         limpiarPeso()
     }
 
@@ -506,6 +519,42 @@ export const DispersionTab = () => {
                                 placeholder="$ 0"
                             />
                         </Campo>
+                        {estimacion.data && (() => {
+                            const est = estimacion.data
+                            const valorActual = Number(borrador.valor) || 0
+                            if (est.sin_tipo_camion) {
+                                return (
+                                    <p className="text-[11px] text-muted-foreground sm:col-span-2">
+                                        Este vehículo no tiene tipo de camión: no se aplican gastos fijos. Asígnalo en Egresos fijos.
+                                    </p>
+                                )
+                            }
+                            if (est.total <= 0) return null
+                            const corto = valorActual < est.total
+                            return (
+                                <div
+                                    className={cn(
+                                        'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[11px] sm:col-span-2',
+                                        corto && valorActual > 0 ? 'border-amber-500/40 bg-amber-500/10' : 'border-border/70 bg-muted/30'
+                                    )}
+                                >
+                                    <span className="text-muted-foreground">
+                                        Gastos fijos del tramo ({est.tipo_camion}, {est.conceptos.length} {est.conceptos.length === 1 ? 'concepto' : 'conceptos'}):{' '}
+                                        <b className="font-mono text-foreground">{formatters.currency(est.total)}</b>
+                                        {corto && valorActual > 0 && (
+                                            <span className="block font-semibold text-amber-700 dark:text-amber-400">
+                                                Con este valor los gastos fijos no se aplican al conductor.
+                                            </span>
+                                        )}
+                                    </span>
+                                    {corto && (
+                                        <Button type="button" variant="soft" size="sm" className="h-7 text-[11px]" onClick={() => cambiarBorrador({ valor: String(Math.ceil(est.total)) })}>
+                                            Usar {formatters.currency(Math.ceil(est.total))}
+                                        </Button>
+                                    )}
+                                </div>
+                            )
+                        })()}
                     </div>
 
                     {errorForm && (

@@ -589,6 +589,14 @@ export interface DispersionCatalogos {
   conductores: { id: number; nombre: string; maquinaria_cod: number | null; maquinaria_placa: string | null; siesa_nombre?: string | null; tercero_nombre?: string | null; tercero_nit?: string | null; tiene_tercero_siesa: boolean }[]
 }
 
+/** Gastos fijos que le tocarían a una dispersión (tramo + tipo de camión + toneladas). */
+export interface EstimacionFijos {
+  sin_tipo_camion: boolean
+  tipo_camion: string | null
+  conceptos: { concepto: string; modo: 'FIJO' | 'POR_TON'; valor: number }[]
+  total: number
+}
+
 export interface PesoConductor {
   kg: number | null
   toneladas: number | null

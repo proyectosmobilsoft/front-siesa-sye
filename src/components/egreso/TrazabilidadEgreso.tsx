@@ -97,7 +97,7 @@ export const TrazabilidadEgreso = ({ solicitudId, valorDesembolsado }: { solicit
                                         {d.gastos.length === 0 ? (
                                             <p className="py-3 text-xs text-muted-foreground">Aún no ha registrado gastos.</p>
                                         ) : (
-                                            <table className="w-full text-xs">
+                                            <table data-sin-filtros className="w-full text-xs">
                                                 <thead>
                                                     <tr className="text-[10px] text-muted-foreground">
                                                         <th className="py-1.5 text-left font-semibold">Concepto</th>
