@@ -7,6 +7,27 @@ import { etiquetaEstado } from './estadoTicket'
 const codigo = (id: number) => `INC-${String(id).padStart(6, '0')}`
 const fecha = (v: string) => new Date(v).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
 
+let audioCtx: AudioContext | null = null
+function contextoAudio() {
+  if (!audioCtx && typeof window !== 'undefined' && 'AudioContext' in window) audioCtx = new AudioContext()
+  return audioCtx
+}
+/** Dos tonos cortos ("ding-dong"), sin archivo de sonido. Si el navegador aún no permite audio, no hace nada. */
+function sonarAviso() {
+  const ctx = contextoAudio()
+  if (!ctx || ctx.state !== 'running') return
+  const inicio = ctx.currentTime
+  ;[880, 660].forEach((frecuencia, i) => {
+    const osc = ctx.createOscillator(), ganancia = ctx.createGain()
+    osc.type = 'sine'; osc.frequency.value = frecuencia
+    ganancia.gain.setValueAtTime(0.0001, inicio + i * 0.22)
+    ganancia.gain.exponentialRampToValueAtTime(0.25, inicio + i * 0.22 + 0.02)
+    ganancia.gain.exponentialRampToValueAtTime(0.0001, inicio + i * 0.22 + 0.4)
+    osc.connect(ganancia).connect(ctx.destination)
+    osc.start(inicio + i * 0.22); osc.stop(inicio + i * 0.22 + 0.42)
+  })
+}
+
 /** Campana del header: tickets míos (reportados, tomados o cerrados por mí) con novedad o comentario sin ver. */
 export function CampanaTickets() {
   const [items, setItems] = useState<NotificacionTicket[]>([])
@@ -14,12 +35,28 @@ export function CampanaTickets() {
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const caja = useRef<HTMLDivElement>(null)
 
-  const cargar = useCallback(() => { ticketsApi.notificaciones().then(setItems).catch(() => {}) }, [])
+  // Lo ya conocido (id + última actualización): si llega algo distinto, suena. La primera carga solo fija la base.
+  const conocidos = useRef<Set<string> | null>(null)
+  const cargar = useCallback(() => {
+    ticketsApi.notificaciones().then((nuevos) => {
+      const claves = new Set(nuevos.map((n) => `${n.id}|${n.updated_at}`))
+      if (conocidos.current && nuevos.some((n) => !conocidos.current!.has(`${n.id}|${n.updated_at}`))) sonarAviso()
+      conocidos.current = claves
+      setItems(nuevos)
+    }).catch(() => {})
+  }, [])
   useEffect(() => {
     cargar()
-    const t = setInterval(() => { if (!document.hidden) cargar() }, 60_000)
+    const t = setInterval(() => { if (!document.hidden) cargar() }, 20_000)
     return () => clearInterval(t)
   }, [cargar])
+  // El navegador solo deja sonar después de un clic o tecla en la página: se habilita en la primera interacción.
+  useEffect(() => {
+    const habilitar = () => { void contextoAudio()?.resume() }
+    window.addEventListener('pointerdown', habilitar, { once: true })
+    window.addEventListener('keydown', habilitar, { once: true })
+    return () => { window.removeEventListener('pointerdown', habilitar); window.removeEventListener('keydown', habilitar) }
+  }, [])
   useEffect(() => {
     if (!abierta) return
     const fuera = (e: MouseEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) setAbierta(false) }
