@@ -47,6 +47,13 @@ export default function TableroTicketsPage() {
     } catch { setError('No se pudieron cargar los tickets.') }
   }, [vista, desde, hasta, search, page])
   useEffect(() => { void cargar() }, [cargar])
+  // Tickets nuevos o movidos por otros aparecen solos: consulta cada 10 s (y al volver a la pestaña) sin tocar la pantalla si hay un ticket abierto.
+  useEffect(() => {
+    const refrescar = () => { if (!document.hidden && !detalle && !entrega) void cargar() }
+    const t = setInterval(refrescar, 10_000)
+    document.addEventListener('visibilitychange', refrescar)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refrescar) }
+  }, [cargar, detalle, entrega])
   useEffect(() => { setRechazando(false) }, [detalle?.id])
 
   const ejecutar = async (accion: () => Promise<unknown>) => {

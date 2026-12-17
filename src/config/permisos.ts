@@ -75,6 +75,8 @@ export const PERMISOS = {
   AUTORIZAR_EGRESO:       'AUTORIZAR_EGRESO',
   DESEMBOLSAR_EGRESO:     'DESEMBOLSAR_EGRESO',
   RECHAZAR_EGRESO:        'RECHAZAR_EGRESO',                    // Rechazar un egreso ya autorizado que aún no se desembolsó
+  VER_CUADRE_SEMANAL:     'VER_CUADRE_SEMANAL',                 // Ver el propio cuadre de caja de anticipos
+  VER_CUADRE_TODOS:       'VER_CUADRE_TODOS',                   // Elegir de quién ver el cuadre (solo administración)
   DISPERSAR_EGRESO:       'DISPERSAR_EGRESO',                   // Repartir un egreso desembolsado entre conductores
   ELIMINAR_ANTICIPO:      'ELIMINAR_ANTICIPO',
   APROBAR_ANTICIPO:       'APROBAR_ANTICIPO',

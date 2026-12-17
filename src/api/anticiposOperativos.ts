@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -33,6 +33,11 @@ export const anticiposOperativosApi = {
     return response.data.data
   },
 
+  devolucionesEgreso: async (): Promise<DevolucionesEgreso> => {
+    const response = await apiClient.get<{ success: boolean; data: DevolucionesEgreso }>('/anticipos-operativos/dispersion/devoluciones', { silenciarAviso: true })
+    return response.data.data
+  },
+
   cuadrePersonas: async (): Promise<{ id: number; nombre: string }[]> => {
     const response = await apiClient.get<{ success: boolean; data: { id: number; nombre: string }[] }>('/anticipos-operativos/dispersion/cuadre-personas', { silenciarAviso: true })
     return response.data.data
@@ -42,6 +47,14 @@ export const anticiposOperativosApi = {
   cuadreSemanalPdf: async (desde: string, hasta: string, usuarioId: number): Promise<Blob> => {
     const response = await apiClient.get<Blob>('/anticipos-operativos/dispersion/cuadre-semanal/pdf', { params: { desde, hasta, usuario_id: usuarioId }, responseType: 'blob', silenciarAviso: true })
     return new Blob([response.data], { type: 'application/pdf' })
+  },
+
+  cuadreCaja: async (desde?: string, hasta?: string, usuarioId?: number): Promise<CuadreCaja> => {
+    const response = await apiClient.get<{ success: boolean; data: CuadreCaja }>('/anticipos-operativos/dispersion/cuadre-caja', {
+      params: { ...(desde && hasta ? { desde, hasta } : {}), ...(usuarioId ? { usuario_id: usuarioId } : {}) },
+      silenciarAviso: true,
+    })
+    return response.data.data
   },
 
   dispersionesDelEgreso: async (id: number): Promise<DispersionRealizada[]> => {

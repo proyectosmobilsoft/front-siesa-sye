@@ -11,6 +11,7 @@ import { RUTAS, RUTAS_ANTERIORES } from '@/config/navigation'
 import { useUIStore } from '@/store/uiStore'
 import { lazy, useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
+import { useAuthStore } from '@/store/authStore'
 import { useInactivityTimeout } from '@/hooks/useInactivityTimeout'
 import { useRegistrarUsoPestana } from '@/hooks/useRegistrarUsoPestana'
 import { InactivityModal } from '@/components/ui/InactivityModal'
@@ -86,6 +87,16 @@ const queryClient = new QueryClient({
             refetchOnWindowFocus: false,
         },
     },
+})
+
+// Al cambiar de usuario (cerrar sesión o entrar con otro) se vacía el cache: con staleTime de 5 min, el usuario nuevo vería lo que el anterior ya había consultado.
+let usuarioEnCache: string | null = useAuthStore.getState().sesion?.usuario ?? null
+useAuthStore.subscribe((estado) => {
+    const actual = estado.sesion?.usuario ?? null
+    if (actual !== usuarioEnCache) {
+        usuarioEnCache = actual
+        queryClient.clear()
+    }
 })
 
 /** Todas las rutas de la app para una ubicación dada: PestanasPanels la pinta una vez por pestaña abierta. */

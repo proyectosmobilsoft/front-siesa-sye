@@ -38,3 +38,9 @@ export const etiquetaEstadoAnticipo = (estado?: string | null): string => {
     if (!estado) return ''
     return ETIQUETAS[sinTildes(estado)] ?? estado
 }
+
+/** Etiqueta para la fila de un conductor en "Distribución de recursos": el dinero ya fue dispersado, PENDIENTE = dispersado, aún sin pasar a recibido. */
+export const etiquetaEstadoDispersion = (estado?: string | null): string => {
+    if (!estado) return ''
+    return sinTildes(estado) === 'PENDIENTE' ? 'Dispersado · pendiente' : etiquetaEstadoAnticipo(estado)
+}

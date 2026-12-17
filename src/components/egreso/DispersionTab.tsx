@@ -44,12 +44,6 @@ const filaVacia = (): Fila => ({
     valor: '',
 })
 const soloDigitos = (v: string) => v.replace(/\D/g, '')
-const claveSolicitante = (e: EgresoDispersable) => {
-    if (e.usuario_id != null) return `usuario:${e.usuario_id}`
-    const nombre = e.solicitante?.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLocaleLowerCase('es-CO')
-    return nombre ? `nombre:${nombre}` : `egreso:${e.id}`
-}
-
 interface GrupoEgresos {
     clave: string
     solicitante: string
@@ -79,7 +73,9 @@ export const DispersionTab = () => {
         staleTime: 5 * 60 * 1000,
     })
 
-    const [solicitanteClave, setSolicitanteClave] = useState('')
+    // Selección múltiple de egresos (2, 3, 4…). En modo «devueltos» solo cuenta el sobrante que ya volvió de cada egreso.
+    const [seleccion, setSeleccion] = useState<Set<number>>(new Set())
+    const [modoDevueltos, setModoDevueltos] = useState(false)
     const [fecha, setFecha] = useState(hoyIso)
     const [hora, setHora] = useState(horaAhora)
     const [borrador, setBorrador] = useState<Fila>(filaVacia)
@@ -106,30 +102,41 @@ export const DispersionTab = () => {
         [catalogos.data?.tramos]
     )
 
-    const grupos = useMemo(() => {
-        const porSolicitante = new Map<string, GrupoEgresos>()
-        for (const e of egresos.data ?? []) {
-            if (e.estado !== 'DESEMBOLSADO' || e.disponible <= 0) continue
-            const clave = claveSolicitante(e)
-            const grupo = porSolicitante.get(clave)
-            if (grupo) {
-                grupo.egresos.push(e)
-                grupo.disponible += e.disponible
-            } else {
-                porSolicitante.set(clave, {
-                    clave,
-                    solicitante: e.solicitante?.trim() || 'Sin solicitante',
-                    egresos: [e],
-                    disponible: e.disponible,
-                })
-            }
+    // Lo que se puede dispersar de un egreso según el modo: todo el disponible, o solo lo que ya devolvieron.
+    const montoDe = (e: EgresoDispersable) =>
+        modoDevueltos ? Math.max(0, Math.min(e.disponible, e.sobrante_devuelto ?? 0)) : e.disponible
+    const opciones = useMemo(
+        () =>
+            (egresos.data ?? [])
+                .filter((e) => e.estado === 'DESEMBOLSADO' && e.disponible > 0)
+                .filter((e) => !modoDevueltos || (e.sobrante_devuelto ?? 0) > 0)
+                .sort((a, b) => a.id - b.id),
+        [egresos.data, modoDevueltos]
+    )
+    const totalDevuelto = useMemo(
+        () => (egresos.data ?? []).filter((e) => e.estado === 'DESEMBOLSADO').reduce((s, e) => s + Math.max(0, Math.min(e.disponible, e.sobrante_devuelto ?? 0)), 0),
+        [egresos.data]
+    )
+    const grupo = useMemo<GrupoEgresos | undefined>(() => {
+        const elegidos = opciones.filter((e) => seleccion.has(e.id)).map((e) => ({ ...e, disponible: montoDe(e) }))
+        if (elegidos.length === 0) return undefined
+        return {
+            clave: elegidos.map((e) => e.id).join('+'),
+            solicitante: [...new Set(elegidos.map((e) => e.solicitante?.trim() || 'Sin solicitante'))].join(', '),
+            egresos: elegidos,
+            disponible: elegidos.reduce((t, e) => t + e.disponible, 0),
         }
-        return [...porSolicitante.values()].map((grupo) => ({
-            ...grupo,
-            egresos: grupo.egresos.sort((a, b) => a.id - b.id),
-        }))
-    }, [egresos.data])
-    const grupo = grupos.find((g) => g.clave === solicitanteClave)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [opciones, seleccion, modoDevueltos])
+    const alternarSeleccion = (id: number) => {
+        setError(null)
+        setSeleccion((prev) => {
+            const n = new Set(prev)
+            if (n.has(id)) n.delete(id)
+            else n.add(id)
+            return n
+        })
+    }
     // Tablero de dispersiones hechas: permanece agrupado por egreso.
     const [tableroAbiertos, setTableroAbiertos] = useState<Set<number>>(new Set())
     const conDispersiones = useMemo(() => (egresos.data ?? []).filter((e) => e.dispersado > 0), [egresos.data])
@@ -139,7 +146,7 @@ export const DispersionTab = () => {
             const s = new Set(prev)
             if (tableroAbierto(id)) {
                 s.delete(id)
-                if (grupo?.egresos.some((e) => e.id === id)) setSolicitanteClave('')
+                if (seleccion.has(id)) alternarSeleccion(id)
             } else s.add(id)
             return s
         })
@@ -272,7 +279,7 @@ export const DispersionTab = () => {
 
     const dispersar = async () => {
         setError(null)
-        if (!grupo) return setError('Elija el solicitante que va a dispersar')
+        if (!grupo) return setError('Marque al menos un egreso para dispersar')
         if (filas.length === 0) return setError('Agregue al menos un conductor al listado')
         if (restante < 0) return setError('El total supera lo disponible del solicitante')
 
@@ -393,16 +400,40 @@ export const DispersionTab = () => {
                         />
                     </div>
 
-                    <Campo etiqueta="Egreso a dispersar">
-                        <Select value={solicitanteClave} onChange={(e) => { setSolicitanteClave(e.target.value); setError(null) }}>
-                            <option value="">Selecciona…</option>
-                            {grupos.map((g) => (
-                                <option key={g.clave} value={g.clave}>
-                                    {g.solicitante} · disp. {formatters.currency(g.disponible)} ({g.egresos.map((e) => e.numero_anticipo).join(' + ')})
-                                </option>
-                            ))}
-                        </Select>
-                    </Campo>
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-foreground">Egresos a dispersar</span>
+                            <Pestanas
+                                tamano="sm"
+                                value={modoDevueltos ? 'DEVUELTOS' : 'EGRESOS'}
+                                onChange={(v) => { setModoDevueltos(v === 'DEVUELTOS'); setSeleccion(new Set()); setError(null) }}
+                                items={[
+                                    { id: 'EGRESOS', etiqueta: 'Egresos' },
+                                    { id: 'DEVUELTOS', etiqueta: `Devueltos ${formatters.currency(totalDevuelto)}` },
+                                ]}
+                            />
+                        </div>
+                        {opciones.length === 0 ? (
+                            <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                                {modoDevueltos ? 'Todavía no hay dinero devuelto para usar.' : 'No hay egresos con saldo para dispersar.'}
+                            </p>
+                        ) : (
+                            <ul className="divide-y rounded-md border">
+                                {opciones.map((e) => (
+                                    <li key={e.id}>
+                                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/40">
+                                            <input type="checkbox" className="h-4 w-4 accent-primary" checked={seleccion.has(e.id)} onChange={() => alternarSeleccion(e.id)} />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block text-sm font-semibold">{e.numero_anticipo}</span>
+                                                <span className="block truncate text-[11px] text-muted-foreground">{e.solicitante?.trim() || 'Sin solicitante'}{e.motivo_general ? ` · ${e.motivo_general}` : ''}</span>
+                                            </span>
+                                            <span className="font-mono text-sm">{formatters.currency(montoDe(e))}</span>
+                                        </label>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Campo etiqueta="Fecha">

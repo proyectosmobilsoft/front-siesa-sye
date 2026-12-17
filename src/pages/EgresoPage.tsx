@@ -17,6 +17,7 @@ import {
     ClipboardCheck,
     Hash,
     X,
+    Undo2,
     Wallet,
 } from 'lucide-react'
 import {
@@ -43,7 +44,7 @@ import { useAnticiposOperativos } from '@/hooks/useAnticiposOperativos'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import { AnticipoOperativo, AnticipoOperativoUpdatePayload, DistribucionItem, Soporte } from '@/api/types'
 import { formatters } from '@/utils/formatters'
-import { etiquetaEstadoAnticipo } from '@/utils/estadosAnticipo'
+import { etiquetaEstadoAnticipo, etiquetaEstadoDispersion } from '@/utils/estadosAnticipo'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePermiso } from '@/hooks/usePermiso'
 import { Cargando } from '@/components/ui/cargando'
@@ -56,7 +57,7 @@ import { DesembolsosLista } from '@/components/egreso/DesembolsosLista'
 import { aviso } from '@/store/avisosStore'
 import { DispersionTab } from '@/components/egreso/DispersionTab'
 import { LegalizacionesTab } from '@/components/egreso/LegalizacionesTab'
-import { CuadrePdfBarra } from '@/components/egreso/TesoreriaTab'
+import { CajaTab, DevolucionesTab } from '@/components/egreso/TesoreriaTab'
 import { TrazabilidadEgreso } from '@/components/egreso/TrazabilidadEgreso'
 import { DetalleEgresoModal } from '@/components/egreso/DetalleEgresoModal'
 
@@ -408,7 +409,7 @@ const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
                     {item.estado ? (
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${getEstadoBadge(item.estado)}`}>
                             <span className={cn('h-1.5 w-1.5 rounded-full', getEstadoDot(item.estado))} />
-                            {etiquetaEstadoAnticipo(item.estado)}
+                            {etiquetaEstadoDispersion(item.estado)}
                         </span>
                     ) : (
                         <span className="text-muted-foreground text-xs italic">—</span>
@@ -713,7 +714,7 @@ export const EgresoPage = () => {
     const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>(() =>
         puede(P.AUTORIZAR_EGRESO) ? 'PENDIENTE' : puede(P.DESEMBOLSAR_EGRESO) ? 'AUTORIZADA' : 'TODOS'
     )
-    const [vista, setVista] = useState<'egresos' | 'documentos' | 'dispersion' | 'caja' | 'legalizaciones'>('egresos')
+    const [vista, setVista] = useState<'egresos' | 'documentos' | 'dispersion' | 'devoluciones' | 'caja' | 'legalizaciones'>('egresos')
     const [docBusqueda, setDocBusqueda] = useState('')
     const [docEstado, setDocEstado] = useState('')
     const [docCaja, setDocCaja] = useState('')
@@ -1085,7 +1086,8 @@ export const EgresoPage = () => {
                             { id: 'egresos', etiqueta: 'Egresos', icono: Receipt },
                             { id: 'documentos', etiqueta: `Documentos (${totalDocumentosPce})`, icono: FileText },
                             { id: 'dispersion', etiqueta: 'Dispersión', icono: Send, oculta: !puede(P.DISPERSAR_EGRESO) },
-                            { id: 'caja', etiqueta: 'Caja', icono: Wallet, oculta: !puede(P.DISPERSAR_EGRESO) },
+                            { id: 'devoluciones', etiqueta: 'Devoluciones', icono: Undo2, oculta: !puede(P.DISPERSAR_EGRESO) },
+                            { id: 'caja', etiqueta: 'Caja', icono: Wallet, oculta: !(puede(P.VER_CUADRE_SEMANAL) || puede(P.VER_CUADRE_TODOS)) },
                             { id: 'legalizaciones', etiqueta: 'Legalizaciones', icono: ClipboardCheck, oculta: !(puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION) || puede(P.ENVIAR_CONTABILIDAD)) },
                         ]}
                     />
@@ -1127,8 +1129,10 @@ export const EgresoPage = () => {
                         />
                     ) : vista === 'dispersion' ? (
                         <DispersionTab />
+                    ) : vista === 'devoluciones' ? (
+                        <DevolucionesTab />
                     ) : vista === 'caja' ? (
-                        <CuadrePdfBarra />
+                        <CajaTab />
                     ) : vista === 'legalizaciones' ? (
                         <LegalizacionesTab />
                     ) : vista === 'documentos' ? (

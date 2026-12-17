@@ -614,6 +614,8 @@ export interface EgresoDispersable {
   usuario_id?: number | null
   valor_total: number
   dispersado: number
+  sobrante_devuelto?: number
+  sobrante_confirmado_siesa?: boolean
   disponible: number
 }
 
@@ -717,4 +719,59 @@ export interface LegalizacionResultado {
   estado: string
   envio?: { docto: string; total: number; gastos: number }
   envio_error?: string
+}
+
+export interface DevolucionesEgreso {
+  filas: { numero_anticipo: string; documento: string; fecha: string; valor: number; notas: string; conductor: string | null; solicitante: string | null }[]
+  resumen: { numero_anticipo: string; solicitante: string | null; devuelto: number; por_usar: number; disponible_egreso: number | null }[]
+  total_devuelto: number
+  total_por_usar: number
+}
+
+export interface CuadreEgreso {
+  numero_anticipo: string
+  motivo: string | null
+  fecha: string
+  en_semana: boolean
+  entregado: number
+  dispersado: number
+  legalizado: number
+  devuelto: number
+  en_conductores: number
+  en_mano: number
+  saldo_siesa: number | null
+  diferencia: number | null
+  /** Dispersado en SYE que el conductor aún no confirma: SIESA lo traslada solo al confirmar. */
+  pendiente_confirmar: number
+  /** Diferencia que sobra después de descontar lo pendiente de confirmar. */
+  sin_explicar: number | null
+}
+
+export interface CuadrePersona {
+  usuario_id: number | null
+  nombre: string
+  tercero: { rowid: number; nit: string | null } | null
+  egresos: CuadreEgreso[]
+  resumen: {
+    entregado: number
+    dispersado: number
+    legalizado: number
+    devuelto: number
+    en_conductores: number
+    en_mano_semana: number
+    arrastre: number
+    efectivo_total: number
+    saldo_siesa: number | null
+    diferencia: number | null
+    pendiente_confirmar: number
+    sin_explicar: number | null
+  }
+}
+
+export interface CuadreCaja {
+  desde: string
+  hasta: string
+  es_admin: boolean
+  siesa_confirmado: boolean
+  personas: CuadrePersona[]
 }
