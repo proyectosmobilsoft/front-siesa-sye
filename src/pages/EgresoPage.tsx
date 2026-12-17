@@ -17,6 +17,7 @@ import {
     ClipboardCheck,
     Hash,
     X,
+    Wallet,
 } from 'lucide-react'
 import {
     ColumnDef,
@@ -55,6 +56,7 @@ import { DesembolsosLista } from '@/components/egreso/DesembolsosLista'
 import { aviso } from '@/store/avisosStore'
 import { DispersionTab } from '@/components/egreso/DispersionTab'
 import { LegalizacionesTab } from '@/components/egreso/LegalizacionesTab'
+import { CuadrePdfBarra } from '@/components/egreso/TesoreriaTab'
 import { TrazabilidadEgreso } from '@/components/egreso/TrazabilidadEgreso'
 import { DetalleEgresoModal } from '@/components/egreso/DetalleEgresoModal'
 
@@ -711,7 +713,7 @@ export const EgresoPage = () => {
     const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>(() =>
         puede(P.AUTORIZAR_EGRESO) ? 'PENDIENTE' : puede(P.DESEMBOLSAR_EGRESO) ? 'AUTORIZADA' : 'TODOS'
     )
-    const [vista, setVista] = useState<'egresos' | 'documentos' | 'dispersion' | 'legalizaciones'>('egresos')
+    const [vista, setVista] = useState<'egresos' | 'documentos' | 'dispersion' | 'caja' | 'legalizaciones'>('egresos')
     const [docBusqueda, setDocBusqueda] = useState('')
     const [docEstado, setDocEstado] = useState('')
     const [docCaja, setDocCaja] = useState('')
@@ -1083,6 +1085,7 @@ export const EgresoPage = () => {
                             { id: 'egresos', etiqueta: 'Egresos', icono: Receipt },
                             { id: 'documentos', etiqueta: `Documentos (${totalDocumentosPce})`, icono: FileText },
                             { id: 'dispersion', etiqueta: 'Dispersión', icono: Send, oculta: !puede(P.DISPERSAR_EGRESO) },
+                            { id: 'caja', etiqueta: 'Caja', icono: Wallet, oculta: !puede(P.DISPERSAR_EGRESO) },
                             { id: 'legalizaciones', etiqueta: 'Legalizaciones', icono: ClipboardCheck, oculta: !(puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION) || puede(P.ENVIAR_CONTABILIDAD)) },
                         ]}
                     />
@@ -1124,6 +1127,8 @@ export const EgresoPage = () => {
                         />
                     ) : vista === 'dispersion' ? (
                         <DispersionTab />
+                    ) : vista === 'caja' ? (
+                        <CuadrePdfBarra />
                     ) : vista === 'legalizaciones' ? (
                         <LegalizacionesTab />
                     ) : vista === 'documentos' ? (

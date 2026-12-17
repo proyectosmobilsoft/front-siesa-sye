@@ -33,6 +33,17 @@ export const anticiposOperativosApi = {
     return response.data.data
   },
 
+  cuadrePersonas: async (): Promise<{ id: number; nombre: string }[]> => {
+    const response = await apiClient.get<{ success: boolean; data: { id: number; nombre: string }[] }>('/anticipos-operativos/dispersion/cuadre-personas', { silenciarAviso: true })
+    return response.data.data
+  },
+
+  /** PDF del cuadre semanal (mismo formato del cierre semanal de Vehiman). */
+  cuadreSemanalPdf: async (desde: string, hasta: string, usuarioId: number): Promise<Blob> => {
+    const response = await apiClient.get<Blob>('/anticipos-operativos/dispersion/cuadre-semanal/pdf', { params: { desde, hasta, usuario_id: usuarioId }, responseType: 'blob', silenciarAviso: true })
+    return new Blob([response.data], { type: 'application/pdf' })
+  },
+
   dispersionesDelEgreso: async (id: number): Promise<DispersionRealizada[]> => {
     const response = await apiClient.get<{ success: boolean; data: DispersionRealizada[] }>(`/anticipos-operativos/solicitudes/${id}/dispersiones`, { silenciarAviso: true })
     return response.data.data
