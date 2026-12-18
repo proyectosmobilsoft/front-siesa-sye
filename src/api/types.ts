@@ -333,6 +333,7 @@ export interface Soporte {
   concepto?: string
   ruta_foto: string
   created_at: string
+  dispersacion_id?: number | null
   valor_distribuido: number
   total_justificado: number
   saldo_pendiente: number

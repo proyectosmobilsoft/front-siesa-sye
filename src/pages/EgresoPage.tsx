@@ -191,6 +191,16 @@ const getValorDistribucion = (item: DistribucionItem): number => {
     return item.valor_asignado ?? item.valor ?? 0
 }
 
+// Cada fila es UNA dispersión: sus soportes son los de esa dispersión (no todos los del conductor,
+// porque el resumen del API se calcula por dispersión y mezclarlas descuadra asignado/gastado/disponible).
+const soportesDeDistribucion = (item: DistribucionItem, soportes: Soporte[]): Soporte[] => {
+    const uid = item.usuario_id ?? item.conductor_id
+    const delConductor = soportes.filter((s) => s.usuario_id === uid)
+    const exactos = delConductor.filter((s) => s.dispersacion_id === item.id)
+    if (exactos.length > 0) return exactos
+    return delConductor.filter((s) => s.dispersacion_id == null)
+}
+
 // ─── Sub-acordeón de soportes por conductor ──────────────────────────────────
 
 interface SoportesSubAccordionProps {
@@ -367,7 +377,7 @@ interface ConductorRowProps {
 
 const ConductorRow = ({ item, idx, soportes }: ConductorRowProps) => {
     const [expanded, setExpanded] = useState(false)
-    const soportesConductor = soportes.filter((s) => s.usuario_id === (item.usuario_id ?? item.conductor_id))
+    const soportesConductor = soportesDeDistribucion(item, soportes)
 
     return (
         <>
@@ -558,8 +568,7 @@ const DistribucionAccordion = ({ anticipo, totalColumnas }: DistribucionAccordio
                                                 <span className="font-bold text-sm text-green-600 dark:text-green-400">
                                                     {formatters.currency(
                                                         data.reduce((sum, item) => {
-                                                            const uid = item.usuario_id ?? item.conductor_id
-                                                            const s = soportes.find(s => s.usuario_id === uid)
+                                                            const s = soportesDeDistribucion(item, soportes)[0]
                                                             return sum + (s?.total_justificado ?? 0)
                                                         }, 0)
                                                     )}
@@ -569,8 +578,7 @@ const DistribucionAccordion = ({ anticipo, totalColumnas }: DistribucionAccordio
                                                 <span className="font-bold text-sm text-destructive">
                                                     {formatters.currency(
                                                         data.reduce((sum, item) => {
-                                                            const uid = item.usuario_id ?? item.conductor_id
-                                                            const s = soportes.find(s => s.usuario_id === uid)
+                                                            const s = soportesDeDistribucion(item, soportes)[0]
                                                             return sum + (s ? s.saldo_pendiente : getValorDistribucion(item))
                                                         }, 0)
                                                     )}
