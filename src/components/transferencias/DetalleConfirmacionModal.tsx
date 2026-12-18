@@ -24,8 +24,6 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
   const [accion, setAccion] = useState<Accion>(null)
   const [valor, setValor] = useState('')
   const [motivo, setMotivo] = useState('')
-  // Saldo a favor: cuánto se toma de cada anticipo / nota crédito del cliente (rowid_sa → valor escrito)
-  const [elegidos, setElegidos] = useState<Record<number, string>>({})
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -35,18 +33,20 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
   const esSaldo = row?.tipo === 'SALDO'
   const saldo = useQuery({ queryKey: ['transferencias-confirmacion', 'saldo-cliente', row?.rowid_tercero], queryFn: () => transferenciasConfirmacionApi.saldoCliente(row!.rowid_tercero), enabled: esSaldo && row?.estado === 'PENDIENTE' })
   const puedeAprobar = puede(P.APROBAR_TRANSFERENCIA)
-  const anticiposElegidos = Object.entries(elegidos).map(([sa, v]) => ({ rowid_sa: Number(sa), valor: Number(v) })).filter(a => a.valor > 0)
-  const sumaElegidos = anticiposElegidos.reduce((n, a) => n + a.valor, 0)
+  // Saldo a favor: la cajera solo acepta o rechaza; el valor es el que pidió el conductor y el API lo toma de los saldos más viejos.
+  const pedido = Number(row?.valor_declarado) || Number(row?.valor) || 0
+  const saldoTotal = saldo.data ? Number(saldo.data.total) : null
+  const alcanza = saldoTotal == null || saldoTotal + 1 >= pedido
   const puedeAnular = row && (row.created_by_usuario === sesion?.usuario || puedeAprobar)
   const ejecutar = async () => {
     if (!row || !accion) return
-    if (accion === 'aprobar' && esSaldo && !(sumaElegidos > 0)) { setError('Elige de qué anticipo o saldo a favor se toma el valor (escribe cuánto tomar en cada documento).'); return }
+    if (accion === 'aprobar' && esSaldo && !alcanza) { setError('El cliente no tiene saldo suficiente. Rechaza la solicitud e indica un valor menor.'); return }
     if (accion === 'aprobar' && row.tiene_payload && !esSaldo && !(Number(valor) > 0)) { setError('Ingresa un valor mayor que cero.'); return }
     if (accion === 'rechazar' && motivo.trim().length < 5) { setError('El motivo debe tener al menos 5 caracteres.'); return }
     setSaving(true); setError('')
     try {
       if (accion === 'aprobar' || accion === 'reintentar') {
-        const response = accion === 'aprobar' ? await transferenciasConfirmacionApi.aprobar(id, esSaldo ? sumaElegidos : row.tiene_payload ? Number(valor) : undefined, true, esSaldo ? anticiposElegidos : undefined) : await transferenciasConfirmacionApi.reintentarRc(id, true)
+        const response = accion === 'aprobar' ? await transferenciasConfirmacionApi.aprobar(id, !esSaldo && row.tiene_payload ? Number(valor) : undefined, true) : await transferenciasConfirmacionApi.reintentarRc(id, true)
         if (row.tiene_payload) {
           const actualizado = await detalle.refetch()
           const numero = actualizado.data?.rc_numero || response.data?.rc_numero
@@ -86,13 +86,13 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
       {resultado && <p role="status" className="rounded-lg border border-green-500/30 p-3 text-green-700 dark:text-green-400">{resultado}</p>}
       <div className="space-y-3">
         <div className="flex flex-wrap items-start gap-2">
-              {row.estado === 'PENDIENTE' && puedeAprobar && <div className="flex gap-2"><Button onClick={() => { setAccion('aprobar'); setValor(esSaldo ? String(Number(row.valor_declarado) || Number(row.valor) || '') : String(row.valor)); setError('') }}>{row.tiene_payload ? 'Aprobar y crear RC' : 'Aprobar'}</Button><Button variant="destructive" onClick={() => { setAccion('rechazar'); setError('') }}>Rechazar</Button></div>}
+              {row.estado === 'PENDIENTE' && puedeAprobar && <div className="flex gap-2"><Button disabled={esSaldo && !alcanza} onClick={() => { setAccion('aprobar'); setValor(esSaldo ? String(Number(row.valor_declarado) || Number(row.valor) || '') : String(row.valor)); setError('') }}>{row.tiene_payload ? 'Aprobar y crear RC' : 'Aprobar'}</Button><Button variant="destructive" onClick={() => { setAccion('rechazar'); setError(''); if (esSaldo && !alcanza && !motivo) setMotivo(`El valor debe ser menor: el cliente solo tiene ${formatters.currency(saldoTotal ?? 0)} a favor`) }}>Rechazar</Button></div>}
               {row.estado === 'APROBADA' && row.tiene_payload && row.rc_error && puedeAprobar && <Button onClick={() => { setAccion('reintentar'); setError('') }}>Reintentar RC</Button>}
               {(row.estado === 'PENDIENTE' || row.estado === 'APROBADA') && puedeAnular && <Button variant="outline" onClick={() => { setAccion('anular'); setError('') }}>Anular</Button>}
         </div>
       {accion && <div className="space-y-3 rounded-lg border border-border p-3"><h3 className="font-semibold">{accion === 'aprobar' ? 'Confirmar aprobación' : accion === 'rechazar' ? 'Confirmar rechazo' : accion === 'reintentar' ? 'Confirmar reintento de RC' : 'Confirmar anulación'}</h3>
         {(accion === 'aprobar' || accion === 'reintentar') && row.tiene_payload && <p>Se creará el RC a nombre de {row.conductor_nombre || 'el conductor'} con fecha y hora de ahora.</p>}
-        {accion === 'aprobar' && esSaldo && <p>Se aprobará un saldo a favor de <strong className="tabular-nums">{formatters.currency(sumaElegidos)}</strong> tomado de {anticiposElegidos.length} documento(s).</p>}
+        {accion === 'aprobar' && esSaldo && <p>Se aprobará un saldo a favor de <strong className="tabular-nums">{formatters.currency(pedido)}</strong>, el mismo valor que pidió el conductor.</p>}
         {accion === 'aprobar' && !esSaldo && (row.tiene_payload ? <label className="block space-y-1">Valor informativo aprobado<Input type="number" min="0.01" step="0.01" className="text-right tabular-nums" value={valor} onChange={e => setValor(e.target.value)} /></label> : <p>¿Aceptar la transferencia por {formatters.currency(Number(row.valor) || 0)}? El conductor podrá finalizar el recaudo cuando todas sus transferencias estén aprobadas.</p>)}
         {accion === 'rechazar' && <label className="block space-y-1">Motivo (mínimo 5 caracteres)<textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} className="w-full rounded-md border border-input bg-background p-2" /></label>}
         <div className="flex gap-2"><Button onClick={() => void ejecutar()} disabled={saving}>Confirmar</Button><Button variant="outline" onClick={() => setAccion(null)} disabled={saving}>Cancelar</Button></div>
@@ -101,12 +101,12 @@ export function DetalleConfirmacionModal({ id, onClose, onSaved }: { id: number;
       </div>
       {esSaldo && <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
         <h3 className="font-semibold">Solicitud de saldo a favor</h3>
-        <p className="text-xs text-muted-foreground">El conductor quiere aplicar <strong>{formatters.currency(Number(row.valor_declarado) || Number(row.valor) || 0)}</strong> del saldo a favor del cliente como medio de pago.{row.estado === 'PENDIENTE' && puedeAprobar ? ' Escribe cuánto tomar de cada anticipo (puede ser de uno solo).' : ''}</p>
+        <p className="text-xs text-muted-foreground">El conductor quiere aplicar <strong>{formatters.currency(Number(row.valor_declarado) || Number(row.valor) || 0)}</strong> del saldo a favor del cliente como medio de pago.{row.estado === 'PENDIENTE' && puedeAprobar ? ' Solo puedes aceptarla o rechazarla: si pidió más de lo que tiene, recházala e indica el valor menor.' : ''}</p>
         {saldo.isLoading && <Cargando compacto texto="Consultando saldo del cliente en SIESA" />}
         {saldo.isError && <p role="alert" className="text-sm text-destructive">{errorMensaje(saldo.error)}</p>}
         {saldo.data && (saldo.data.documentos.length ? <>
-          <ul className="mt-2 space-y-1">{saldo.data.documentos.map(d => <li key={d.rowid_sa} className="flex items-center justify-between gap-3 border-b border-border py-1"><span>{d.documento}{d.anticipo ? ' · anticipo' : ''} <span className="text-xs text-muted-foreground">C.O. {d.id_co} · {formatters.dateOnly(d.fecha)}</span></span><span className="flex items-center gap-2"><span className="tabular-nums">{formatters.currency(Number(d.saldo))}</span>{row.estado === 'PENDIENTE' && puedeAprobar && <Input type="number" min="0" max={Number(d.saldo)} step="0.01" placeholder="Tomar" aria-label={`Valor a tomar de ${d.documento}`} className="h-8 w-28 text-right tabular-nums" value={elegidos[d.rowid_sa] ?? ''} onChange={e => setElegidos(a => ({ ...a, [d.rowid_sa]: e.target.value }))} />}</span></li>)}</ul>
-          <p className="mt-2">Saldo a favor total: <strong className="tabular-nums">{formatters.currency(saldo.data.total)}</strong>{row.estado === 'PENDIENTE' && puedeAprobar && <> · A tomar: <strong className="tabular-nums">{formatters.currency(sumaElegidos)}</strong></>}</p></> : <p className="mt-2 text-sm">El cliente no tiene saldo a favor en SIESA.</p>)}
+          <ul className="mt-2 space-y-1">{saldo.data.documentos.map(d => <li key={d.rowid_sa} className="flex items-center justify-between gap-3 border-b border-border py-1"><span>{d.documento}{d.anticipo ? ' · anticipo' : ''} <span className="text-xs text-muted-foreground">C.O. {d.id_co} · {formatters.dateOnly(d.fecha)}</span></span><span className="flex items-center gap-2"><span className="tabular-nums">{formatters.currency(Number(d.saldo))}</span></span></li>)}</ul>
+          <p className="mt-2">Saldo a favor total: <strong className="tabular-nums">{formatters.currency(saldo.data.total)}</strong>{row.estado === 'PENDIENTE' && puedeAprobar && <> · Pidió: <strong className="tabular-nums">{formatters.currency(pedido)}</strong></>}</p>{row.estado === 'PENDIENTE' && puedeAprobar && !alcanza && <p role="alert" className="mt-1 text-sm text-destructive">No alcanza para lo que pidió. Rechaza la solicitud e indica un valor menor.</p>}</> : <p className="mt-2 text-sm">El cliente no tiene saldo a favor en SIESA.</p>)}
       </div>}
       <div className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
         <p><span className="block text-xs text-muted-foreground">Cliente</span><strong>{row.razon_social}</strong><span className="block text-xs">NIT {row.nit}</span></p>
