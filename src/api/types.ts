@@ -587,6 +587,10 @@ export interface DispersionCatalogos {
   vehiculos: { id: number; placa: string; tipo_camion_id: number | null; redondear: boolean }[]
   tramos: { id: number; nombre: string; tipo_id: number | null }[]
   tipos: { id: number; nombre: string }[]
+  componentes: { id: number; nombre: string }[]
+  subcomponentes: { id: number; componente_id: number; nombre: string }[]
+  proveedores: { id: number; nombre: string; documento: string }[]
+  empleados: { id: number; nombre: string; tercero_nombre?: string | null; tiene_tercero_siesa: boolean }[]
   conductores: { id: number; nombre: string; maquinaria_cod: number | null; maquinaria_placa: string | null; siesa_nombre?: string | null; tercero_nombre?: string | null; tercero_nit?: string | null; tiene_tercero_siesa: boolean }[]
 }
 
@@ -622,14 +626,25 @@ export interface EgresoDispersable {
 
 export interface DispersionItemPayload {
   usuario_id: number
-  maquinaria_cod: number
-  placa: string
-  tramo_id: number
+  /** Solo transporte: en mantenimiento va solo `usuario_id` y `valor`. */
+  maquinaria_cod?: number
+  placa?: string
+  tramo_id?: number
   tipo_tramo_id?: number | null
-  fecha_salida: string
+  fecha_salida?: string
   fecha_llegada?: string | null
   toneladas?: number | null
   valor: number
+  /** Solo mantenimiento: gastos del anticipo (componente, proveedor, vehículo). */
+  gastos?: {
+    componente_id: number
+    subcomponente_id?: number | null
+    tercero_id: number
+    maquinaria_cod: number
+    valor: number
+    detalle?: string | null
+    observacion?: string | null
+  }[]
 }
 
 /** Una dispersión ya hecha de un egreso (control de quién recibió cuánto). */

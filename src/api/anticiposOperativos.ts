@@ -62,7 +62,7 @@ export const anticiposOperativosApi = {
     return response.data.data
   },
 
-  dispersar: async (id: number, payload: { tipo: 'TRANSPORTE'; fecha: string; hora: string; items: DispersionItemPayload[] }) => {
+  dispersar: async (id: number, payload: { tipo: 'TRANSPORTE' | 'MANTENIMIENTO'; fecha: string; hora: string; items: DispersionItemPayload[] }) => {
     const response = await apiClient.post<{ success: boolean; data: { total: number; disponible_restante: number } }>(
       `/anticipos-operativos/solicitudes/${id}/dispersar`, payload, { silenciarAviso: true }
     )

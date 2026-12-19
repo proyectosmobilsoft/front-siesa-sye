@@ -17,7 +17,20 @@ import { formatters } from '@/utils/formatters'
 // Dispersión de los egresos desembolsados de un solicitante: quien recibió el dinero lo reparte entre conductores
 // (formulario adaptado del anticipo de Vehiman). Cada conductor legaliza después su parte desde la app.
 
+/** Gasto de mantenimiento (igual que en Vehiman): componente, proveedor, vehículo y valor. */
+interface GastoFila {
+    componenteId: string
+    subcomponenteId: string
+    terceroId: string
+    vehiculoId: string
+    valor: string
+    detalle: string
+    observacion: string
+}
+const gastoVacio = (): GastoFila => ({ componenteId: '', subcomponenteId: '', terceroId: '', vehiculoId: '', valor: '', detalle: '', observacion: '' })
+
 interface Fila {
+    gastos: GastoFila[]
     clave: number
     conductorId: string
     vehiculoId: string
@@ -34,6 +47,7 @@ const horaAhora = () => new Date().toTimeString().slice(0, 5)
 let contador = 0
 const filaVacia = (): Fila => ({
     clave: ++contador,
+    gastos: [],
     conductorId: '',
     vehiculoId: '',
     tramoId: '',
@@ -76,6 +90,11 @@ export const DispersionTab = () => {
     // Selección múltiple de egresos (2, 3, 4…). En modo «devueltos» solo cuenta el sobrante que ya volvió de cada egreso.
     const [seleccion, setSeleccion] = useState<Set<number>>(new Set())
     const [modoDevueltos, setModoDevueltos] = useState(false)
+    // Transporte (conductor + vehículo + tramo) o Mantenimiento (como en Vehiman: solo empleado y valor).
+    const [tipoAnticipo, setTipoAnticipo] = useState<'TRANSPORTE' | 'MANTENIMIENTO'>('TRANSPORTE')
+    const esMtto = tipoAnticipo === 'MANTENIMIENTO'
+    const quien = esMtto ? 'empleado' : 'conductor'
+    const quienes = esMtto ? 'empleados' : 'conductores'
     const [fecha, setFecha] = useState(hoyIso)
     const [hora, setHora] = useState(horaAhora)
     const [borrador, setBorrador] = useState<Fila>(filaVacia)
@@ -222,6 +241,23 @@ export const DispersionTab = () => {
         cambiarBorrador({ toneladas })
     }
 
+    const cambiarTipoAnticipo = (nuevo: 'TRANSPORTE' | 'MANTENIMIENTO') => {
+        if (nuevo === tipoAnticipo) return
+        if (filas.length > 0 && !window.confirm('Cambiar el tipo vacía el listado actual. ¿Continuar?')) return
+        setTipoAnticipo(nuevo)
+        setFilas([])
+        setError(null)
+        cancelarEdicion()
+    }
+
+    const cambiarGasto = (i: number, cambio: Partial<GastoFila>) => {
+        setErrorForm(null)
+        setBorrador((prev) => ({ ...prev, gastos: prev.gastos.map((g, j) => (j === i ? { ...g, ...cambio } : g)) }))
+    }
+    const agregarGasto = () => setBorrador((prev) => (prev.gastos.length >= 100 ? prev : { ...prev, gastos: [...prev.gastos, gastoVacio()] }))
+    const quitarGasto = (i: number) => setBorrador((prev) => ({ ...prev, gastos: prev.gastos.filter((_, j) => j !== i) }))
+    const totalGastosBorrador = borrador.gastos.reduce((t, g) => t + (Number(g.valor) || 0), 0)
+
     const elegirTramo = (tramoId: string) => {
         const t = catalogos.data?.tramos.find((x) => String(x.id) === tramoId)
         cambiarBorrador({ tramoId, tipoTramoId: t?.tipo_id ? String(t.tipo_id) : '' })
@@ -232,22 +268,33 @@ export const DispersionTab = () => {
         setError(null)
         const cat = catalogos.data
         const veh = cat?.vehiculos.find((v) => String(v.id) === borrador.vehiculoId)
-        if (!borrador.conductorId) return setErrorForm('Elija el conductor')
-        if (!veh) return setErrorForm('Elija el vehículo')
-        if (!borrador.tramoId) return setErrorForm('Elija el tramo')
-        if (!borrador.salida) return setErrorForm('Indique la fecha de salida')
+        if (!borrador.conductorId) return setErrorForm(`Elija el ${quien}`)
+        if (!esMtto) {
+            if (!veh) return setErrorForm('Elija el vehículo')
+            if (!borrador.tramoId) return setErrorForm('Elija el tramo')
+            if (!borrador.salida) return setErrorForm('Indique la fecha de salida')
+        }
         if (!(Number(borrador.valor) > 0)) return setErrorForm('Indique el valor a dispersar')
+        if (esMtto) {
+            for (const [i, g] of borrador.gastos.entries()) {
+                if (!g.componenteId) return setErrorForm(`Gasto ${i + 1}: elija el componente`)
+                if (!g.terceroId) return setErrorForm(`Gasto ${i + 1}: elija el proveedor`)
+                if (!g.vehiculoId) return setErrorForm(`Gasto ${i + 1}: elija el vehículo`)
+                if (!(Number(g.valor) > 0)) return setErrorForm(`Gasto ${i + 1}: indique el valor`)
+            }
+            if (totalGastosBorrador > Number(borrador.valor)) return setErrorForm('Los gastos superan el valor del anticipo')
+        }
 
         if (editandoClave != null) {
             setFilas((prev) => prev.map((f) => (f.clave === editandoClave ? { ...borrador, clave: editandoClave } : f)))
             setEditandoClave(null)
         } else {
-            if (filas.length >= 50) return setErrorForm('Máximo 50 conductores por dispersión')
+            if (filas.length >= 50) return setErrorForm(`Máximo 50 ${quienes} por dispersión`)
             setFilas((prev) => [...prev, { ...borrador, clave: ++contador }])
         }
         // Al agregar (no al editar) se conserva el viaje: el siguiente conductor casi siempre va al mismo tramo.
         setBorrador(
-            editandoClave == null
+            editandoClave == null && !esMtto
                 ? { ...filaVacia(), tramoId: borrador.tramoId, tipoTramoId: borrador.tipoTramoId, salida: borrador.salida, llegada: borrador.llegada }
                 : filaVacia()
         )
@@ -280,11 +327,27 @@ export const DispersionTab = () => {
     const dispersar = async () => {
         setError(null)
         if (!grupo) return setError('Marque al menos un egreso para dispersar')
-        if (filas.length === 0) return setError('Agregue al menos un conductor al listado')
+        if (filas.length === 0) return setError(`Agregue al menos un ${quien} al listado`)
         if (restante < 0) return setError('El total supera lo disponible del solicitante')
 
         const items: DispersionItemPayload[] = []
         for (const [i, f] of filas.entries()) {
+            if (esMtto) {
+                items.push({
+                    usuario_id: Number(f.conductorId),
+                    valor: Number(f.valor),
+                    gastos: f.gastos.map((g) => ({
+                        componente_id: Number(g.componenteId),
+                        subcomponente_id: g.subcomponenteId ? Number(g.subcomponenteId) : null,
+                        tercero_id: Number(g.terceroId),
+                        maquinaria_cod: Number(g.vehiculoId),
+                        valor: Number(g.valor),
+                        detalle: g.detalle || null,
+                        observacion: g.observacion || null,
+                    })),
+                })
+                continue
+            }
             const veh = catalogos.data?.vehiculos.find((v) => String(v.id) === f.vehiculoId)
             if (!veh) return setError(`Conductor ${i + 1}: vehículo inválido`)
             items.push({
@@ -306,6 +369,7 @@ export const DispersionTab = () => {
         for (const [i, item] of items.entries()) {
             let valorCentavos = Math.round(item.valor * 100)
             let toneladasRestantes = item.toneladas
+            let gastosPorEnviar = item.gastos // si el anticipo se parte entre egresos, los gastos van solo en la primera parte
             while (valorCentavos > 0) {
                 while (disponibleCentavos <= 0 && indice < planes.length - 1) {
                     indice++
@@ -316,7 +380,8 @@ export const DispersionTab = () => {
                 const toneladas = toneladasRestantes == null ? null : parteCentavos === valorCentavos
                     ? toneladasRestantes
                     : Number((toneladasRestantes * parteCentavos / valorCentavos).toFixed(3))
-                const parte = { ...item, valor: parteCentavos / 100, toneladas }
+                const parte = { ...item, valor: parteCentavos / 100, toneladas, gastos: gastosPorEnviar }
+                gastosPorEnviar = undefined
                 planes[indice].items.push(parte)
                 planes[indice].pendientes.push({
                     ...filas[i],
@@ -338,7 +403,7 @@ export const DispersionTab = () => {
         try {
             for (const plan of conItems) {
                 try {
-                    await anticiposOperativosApi.dispersar(plan.egreso.id, { tipo: 'TRANSPORTE', fecha, hora, items: plan.items })
+                    await anticiposOperativosApi.dispersar(plan.egreso.id, { tipo: tipoAnticipo, fecha, hora, items: plan.items })
                     enviados.push(plan.egreso.numero_anticipo)
                 } catch (err: unknown) {
                     if (enviados.length > 0) {
@@ -354,7 +419,7 @@ export const DispersionTab = () => {
                     return
                 }
             }
-            aviso.exito(`Dispersados ${formatters.currency(total)} entre ${filas.length} ${filas.length === 1 ? 'conductor' : 'conductores'}`)
+            aviso.exito(`Dispersados ${formatters.currency(total)} entre ${filas.length} ${filas.length === 1 ? quien : quienes}`)
             setFilas([])
             cancelarEdicion()
         } finally {
@@ -379,7 +444,8 @@ export const DispersionTab = () => {
     }
 
     const cat = catalogos.data!
-    const sinTerceroBorrador = cat.conductores.find((c) => String(c.id) === borrador.conductorId)?.tiene_tercero_siesa === false
+    const personas = esMtto ? cat.empleados : cat.conductores
+    const sinTerceroBorrador = personas.find((c) => String(c.id) === borrador.conductorId)?.tiene_tercero_siesa === false
     const redondeaBorrador = redondeaVehiculo(borrador.vehiculoId)
 
     return (
@@ -391,11 +457,11 @@ export const DispersionTab = () => {
                         <h2 className="text-sm font-bold text-foreground">Anticipo</h2>
                         <Pestanas
                             tamano="sm"
-                            value="TRANSPORTE"
-                            onChange={() => {}}
+                            value={tipoAnticipo}
+                            onChange={(v) => cambiarTipoAnticipo(v as 'TRANSPORTE' | 'MANTENIMIENTO')}
                             items={[
                                 { id: 'TRANSPORTE', etiqueta: 'Transporte' },
-                                { id: 'MANTENIMIENTO', etiqueta: 'Mantenimiento', deshabilitada: true, titulo: 'Aún no disponible' },
+                                { id: 'MANTENIMIENTO', etiqueta: 'Mantenimiento' },
                             ]}
                         />
                     </div>
@@ -451,9 +517,11 @@ export const DispersionTab = () => {
                             <Truck className="h-4 w-4 text-primary" />
                             <div>
                                 <h2 className="text-sm font-bold text-foreground">
-                                    {editandoClave != null ? 'Editar conductor' : 'Agregar conductor'}
+                                    {editandoClave != null ? `Editar ${quien}` : `Agregar ${quien}`}
                                 </h2>
-                                <p className="text-xs text-muted-foreground">Vehículo, conductor y tramo del viaje</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {esMtto ? 'Empleado que recibe el anticipo; los gastos (componente, vehículo, proveedor) los legaliza después' : 'Vehículo, conductor y tramo del viaje'}
+                                </p>
                             </div>
                         </div>
                         {editandoClave != null && (
@@ -464,10 +532,10 @@ export const DispersionTab = () => {
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Campo etiqueta="Conductor">
-                            <Select value={borrador.conductorId} onChange={(e) => elegirConductor(e.target.value)}>
+                        <Campo etiqueta={esMtto ? 'Empleado' : 'Conductor'}>
+                            <Select value={borrador.conductorId} onChange={(e) => (esMtto ? cambiarBorrador({ conductorId: e.target.value }) : elegirConductor(e.target.value))}>
                                 <option value="">Selecciona…</option>
-                                {cat.conductores.map((c) => (
+                                {personas.map((c) => (
                                     <option key={c.id} value={c.id}>{c.nombre}</option>
                                 ))}
                             </Select>
@@ -477,6 +545,7 @@ export const DispersionTab = () => {
                                 </span>
                             )}
                         </Campo>
+                        {!esMtto && (<>
                         <Campo etiqueta="Vehículo">
                             <Select value={borrador.vehiculoId} onChange={(e) => elegirVehiculo(e.target.value)}>
                                 <option value="">Selecciona…</option>
@@ -541,7 +610,8 @@ export const DispersionTab = () => {
                                 )
                             )}
                         </Campo>
-                        <Campo etiqueta="Valor a dispersar">
+                        </>)}
+                        <Campo etiqueta={esMtto ? 'Valor entregado' : 'Valor a dispersar'}>
                             <Input
                                 inputMode="numeric"
                                 className="font-mono tabular-nums"
@@ -550,7 +620,7 @@ export const DispersionTab = () => {
                                 placeholder="$ 0"
                             />
                         </Campo>
-                        {estimacion.data && (() => {
+                        {!esMtto && estimacion.data && (() => {
                             const est = estimacion.data
                             const valorActual = Number(borrador.valor) || 0
                             if (est.sin_tipo_camion) {
@@ -587,6 +657,82 @@ export const DispersionTab = () => {
                             )
                         })()}
                     </div>
+
+                    {esMtto && (
+                        <div className="space-y-3 border-t pt-4">
+                            <div>
+                                <h3 className="text-sm font-bold text-foreground">Gastos</h3>
+                                <p className="text-xs text-muted-foreground">Componentes, vehículo y proveedor</p>
+                            </div>
+                            {borrador.gastos.map((g, i) => (
+                                <div key={i} className="space-y-3 rounded-xl bg-muted/40 p-3">
+                                    <div className="flex items-center justify-between">
+                                        <strong className="text-xs text-foreground">Gasto {i + 1}</strong>
+                                        <button type="button" className="detail-icon-btn detail-icon-btn--danger" title={`Quitar gasto ${i + 1}`} onClick={() => quitarGasto(i)}>
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <Campo etiqueta="Componente">
+                                            <Select value={g.componenteId} onChange={(e) => cambiarGasto(i, { componenteId: e.target.value, subcomponenteId: '' })}>
+                                                <option value="">Selecciona…</option>
+                                                {cat.componentes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                                            </Select>
+                                        </Campo>
+                                        <Campo etiqueta="Subcomponente" opcional>
+                                            <Select value={g.subcomponenteId} onChange={(e) => cambiarGasto(i, { subcomponenteId: e.target.value })}>
+                                                <option value="">{g.componenteId ? 'Selecciona…' : 'Elige el componente'}</option>
+                                                {cat.subcomponentes.filter((x) => String(x.componente_id) === g.componenteId).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                                            </Select>
+                                        </Campo>
+                                        <Campo etiqueta="Proveedor">
+                                            <Combobox
+                                                options={cat.proveedores.map((p) => ({ value: String(p.id), label: p.nombre }))}
+                                                value={g.terceroId}
+                                                onChange={(v) => cambiarGasto(i, { terceroId: v })}
+                                                placeholder="Selecciona…"
+                                                searchPlaceholder="Buscar proveedor…"
+                                                emptyText="Sin proveedores coincidentes"
+                                            />
+                                        </Campo>
+                                        <Campo etiqueta="Vehículo">
+                                            <Select value={g.vehiculoId} onChange={(e) => cambiarGasto(i, { vehiculoId: e.target.value })}>
+                                                <option value="">Selecciona…</option>
+                                                {cat.vehiculos.map((v) => <option key={v.id} value={v.id}>{v.placa}</option>)}
+                                            </Select>
+                                        </Campo>
+                                        <Campo etiqueta="Valor">
+                                            <Input
+                                                inputMode="numeric"
+                                                className="font-mono tabular-nums"
+                                                value={g.valor ? Number(g.valor).toLocaleString('es-CO') : ''}
+                                                onChange={(e) => cambiarGasto(i, { valor: soloDigitos(e.target.value) })}
+                                                placeholder="$ 0"
+                                            />
+                                        </Campo>
+                                        <Campo etiqueta="Detalle" opcional>
+                                            <Input value={g.detalle} maxLength={250} onChange={(e) => cambiarGasto(i, { detalle: e.target.value })} />
+                                        </Campo>
+                                        <Campo etiqueta="Observación" opcional>
+                                            <Input value={g.observacion} maxLength={250} onChange={(e) => cambiarGasto(i, { observacion: e.target.value })} />
+                                        </Campo>
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="flex items-center justify-between gap-2">
+                                <Button type="button" variant="soft" size="sm" className="gap-1" onClick={agregarGasto}>
+                                    <Plus className="h-3.5 w-3.5" /> Agregar gasto
+                                </Button>
+                                <span className="text-xs text-muted-foreground">
+                                    Gastos: <strong className="font-mono text-foreground">{formatters.currency(totalGastosBorrador)}</strong>
+                                    {' · '}Saldo:{' '}
+                                    <strong className={cn('font-mono', totalGastosBorrador > (Number(borrador.valor) || 0) ? 'text-destructive' : 'text-foreground')}>
+                                        {formatters.currency((Number(borrador.valor) || 0) - totalGastosBorrador)}
+                                    </strong>
+                                </span>
+                            </div>
+                        </div>
+                    )}
 
                     {errorForm && (
                         <p role="alert" className="modal-alert-error flex items-center gap-2">
@@ -651,25 +797,27 @@ export const DispersionTab = () => {
                             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--nu-fill)] text-muted-foreground">
                                 <Truck className="h-5 w-5" />
                             </div>
-                            <p className="text-sm font-semibold text-foreground">Sin conductores en el listado</p>
+                            <p className="text-sm font-semibold text-foreground">Sin {quienes} en el listado</p>
                             <p className="max-w-xs text-xs text-muted-foreground">
-                                Completa los datos del conductor en el formulario de la izquierda y haz clic en <strong>Agregar al listado</strong>.
+                                Completa los datos del {quien} en el formulario de la izquierda y haz clic en <strong>Agregar al listado</strong>.
                             </p>
                         </div>
                     ) : (
                         <table className="w-full text-xs">
                             <thead>
                                 <tr className="border-b border-border">
-                                    <th className="whitespace-nowrap bg-muted px-4 py-3 text-left text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]">Conductor</th>
+                                    <th className="whitespace-nowrap bg-muted px-4 py-3 text-left text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]">{esMtto ? 'Empleado' : 'Conductor'}</th>
+                                    {!esMtto && (<>
                                     <th className="whitespace-nowrap bg-muted px-4 py-3 text-left text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]">Tramo</th>
                                     <th className="whitespace-nowrap bg-muted px-4 py-3 text-left text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]">Fechas</th>
+                                    </>)}
                                     <th className="whitespace-nowrap bg-muted px-4 py-3 text-right text-[10px] nu-th shadow-[inset_0_-1px_0_hsl(var(--border))]">Valor</th>
                                     <th className="w-20 bg-muted px-3 py-3 shadow-[inset_0_-1px_0_hsl(var(--border))]" />
                                 </tr>
                             </thead>
                             <tbody>
                                 {filas.map((f) => {
-                                    const cond = cat.conductores.find((c) => String(c.id) === f.conductorId)
+                                    const cond = personas.find((c) => String(c.id) === f.conductorId)
                                     const veh = cat.vehiculos.find((v) => String(v.id) === f.vehiculoId)
                                     const tramo = cat.tramos.find((t) => String(t.id) === f.tramoId)
                                     const tipo = cat.tipos.find((t) => String(t.id) === f.tipoTramoId)
@@ -686,11 +834,15 @@ export const DispersionTab = () => {
                                                 <p className="font-semibold text-foreground">{cond?.nombre ?? '—'}</p>
                                                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                                                     {veh && <span className="detail-badge detail-badge--mono">{veh.placa}</span>}
+                                                    {esMtto && f.gastos.length > 0 && (
+                                                        <span className="detail-badge">{f.gastos.length} {f.gastos.length === 1 ? 'gasto' : 'gastos'} · {formatters.currency(f.gastos.reduce((t, g) => t + (Number(g.valor) || 0), 0))}</span>
+                                                    )}
                                                     {cond?.tiene_tercero_siesa === false && (
                                                         <span className="detail-badge detail-badge--warning">Sin tercero SIESA</span>
                                                     )}
                                                 </div>
                                             </td>
+                                            {!esMtto && (<>
                                             <td className="px-4 py-3">
                                                 <p className="font-medium text-foreground">{tramo?.nombre ?? '—'}</p>
                                                 <p className="text-[10px] text-muted-foreground">
@@ -701,6 +853,7 @@ export const DispersionTab = () => {
                                                 <p>{f.salida}</p>
                                                 {f.llegada && <p className="text-[10px]">→ {f.llegada}</p>}
                                             </td>
+                                            </>)}
                                             <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-bold tabular-nums text-foreground">
                                                 {formatters.currency(Number(f.valor) || 0)}
                                             </td>
