@@ -99,7 +99,12 @@ export const LegalizacionesTab = () => {
             anticiposOperativosApi.legalizacionAccion(id, a, { motivo }),
         onSuccess: (r, v) => {
             if (r.envio_error) aviso.error(`Quedó aprobada, pero SIESA no recibió el PLC: ${r.envio_error}`, 'Falta enviar a contabilidad')
-            else if (r.envio) aviso.exito(`PLC ${r.envio.docto} creado en SIESA por ${formatters.currency(r.envio.total)}`)
+            else if (r.envio) {
+                const sinGastos = (lista.data ?? []).find((l) => l.id === v.id)?.total_gastos === 0
+                aviso.exito(sinGastos
+                    ? `Dinero devuelto: PLC ${r.envio.docto} en SIESA por ${formatters.currency(r.envio.total)}`
+                    : `PLC ${r.envio.docto} creado en SIESA por ${formatters.currency(r.envio.total)}`)
+            }
             else aviso.exito(v.a === 'revisar' ? 'Visto bueno dado' : v.a === 'rechazar' ? 'Legalización rechazada' : 'Hecho')
             queryClient.invalidateQueries({ queryKey: ['anticipos-operativos'] })
             setAbierta(null)
@@ -163,9 +168,9 @@ export const LegalizacionesTab = () => {
         if (l.estado === 'POR APROBAR' && puede(P.REVISAR_LEGALIZACION))
             b.push(<Button key="rev" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'revisar' })}><Check className="mr-1.5 h-4 w-4" />Dar visto bueno</Button>)
         if (l.estado === 'REVISADO' && puede(P.APROBAR_LEGALIZACION))
-            b.push(<Button key="apr" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'aprobar' })}><ThumbsUp className="mr-1.5 h-4 w-4" />Aprobar y enviar a SIESA</Button>)
+            b.push(<Button key="apr" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'aprobar' })}><ThumbsUp className="mr-1.5 h-4 w-4" />{l.total_gastos === 0 ? 'Aprobar y devolver el dinero' : 'Aprobar y enviar a SIESA'}</Button>)
         if (l.estado === 'APROBADO' && (puede(P.ENVIAR_CONTABILIDAD) || puede(P.APROBAR_LEGALIZACION)))
-            b.push(<Button key="env" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'enviar-contabilidad' })}><Send className="mr-1.5 h-4 w-4" />Enviar a SIESA</Button>)
+            b.push(<Button key="env" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'enviar-contabilidad' })}><Send className="mr-1.5 h-4 w-4" />{l.total_gastos === 0 ? 'Enviar la devolución a SIESA' : 'Enviar a SIESA'}</Button>)
         if ((l.estado === 'POR APROBAR' || l.estado === 'REVISADO') && (puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION))) {
             b.push(
                 <Button key="rec" variant="outline" disabled={ocupado} onClick={() => {

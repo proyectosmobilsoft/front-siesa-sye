@@ -506,6 +506,11 @@ export const DispersionTab = () => {
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Campo etiqueta="Fecha">
                             <FechaInput value={fecha} onChange={setFecha} />
+                            {fecha > hoyIso() && (
+                                <span role="status" className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                    <AlertCircle className="h-3 w-3 shrink-0" /> Es una fecha futura: el cuadre semanal usa esta fecha, y no lo tomará hasta esa semana.
+                                </span>
+                            )}
                         </Campo>
                         <Campo etiqueta="Hora">
                             <Input type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
