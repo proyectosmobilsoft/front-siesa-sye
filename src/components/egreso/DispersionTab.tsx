@@ -60,6 +60,12 @@ const filaVacia = (): Fila => ({
     valor: '',
 })
 const soloDigitos = (v: string) => v.replace(/\D/g, '')
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+/** «2026-12-21» → «21 dic 2026» (sin pasar por Date para no correr el día por la zona horaria). */
+const fechaAnticipo = (iso?: string | null) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '')
+    return m ? `${Number(m[3])} ${MESES[Number(m[2]) - 1]} ${m[1]}` : ''
+}
 interface GrupoEgresos {
     clave: string
     solicitante: string
@@ -492,7 +498,7 @@ export const DispersionTab = () => {
                                         <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/40">
                                             <input type="checkbox" className="h-4 w-4 accent-primary" checked={seleccion.has(e.id)} onChange={() => alternarSeleccion(e.id)} />
                                             <span className="min-w-0 flex-1">
-                                                <span className="block text-sm font-semibold">{e.numero_anticipo}</span>
+                                                <span className="block text-sm font-semibold">{e.numero_anticipo}{e.fecha_anticipo && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">· {fechaAnticipo(e.fecha_anticipo)}</span>}</span>
                                                 <span className="block truncate text-[11px] text-muted-foreground">{e.solicitante?.trim() || 'Sin solicitante'}{e.motivo_general ? ` · ${e.motivo_general}` : ''}</span>
                                             </span>
                                             <span className="font-mono text-sm">{formatters.currency(montoDe(e))}</span>
@@ -952,7 +958,7 @@ export const DispersionTab = () => {
                                         <span className="min-w-0 flex-1">
                                             <span className="flex items-center gap-1 font-mono font-bold text-primary">
                                                 <Hash className="h-3 w-3" />{e.desembolso_docto}
-                                                <span className="font-normal text-muted-foreground">· {e.numero_anticipo}</span>
+                                                <span className="font-normal text-muted-foreground">· {e.numero_anticipo}{e.fecha_anticipo ? ` · ${fechaAnticipo(e.fecha_anticipo)}` : ''}</span>
                                             </span>
                                             <span className="block truncate text-[11px] text-muted-foreground">{e.motivo_general || e.solicitante}</span>
                                         </span>

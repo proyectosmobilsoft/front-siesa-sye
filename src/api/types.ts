@@ -614,6 +614,8 @@ export interface EgresoDispersable {
   numero_anticipo: string
   motivo_general: string | null
   desembolso_docto: string
+  /** Día del anticipo (AAAA-MM-DD). */
+  fecha_anticipo?: string | null
   estado: string
   solicitante: string | null
   usuario_id?: number | null
