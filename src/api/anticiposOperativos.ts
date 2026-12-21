@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, MantenimientoPendiente, LegalizacionPlaca, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, MantenimientoPendiente, LegalizacionPlaca, GastosPorPlaca, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -47,6 +47,12 @@ export const anticiposOperativosApi = {
   cuadreSemanalPdf: async (desde: string, hasta: string, usuarioId: number): Promise<Blob> => {
     const response = await apiClient.get<Blob>('/anticipos-operativos/dispersion/cuadre-semanal/pdf', { params: { desde, hasta, usuario_id: usuarioId }, responseType: 'blob', silenciarAviso: true })
     return new Blob([response.data], { type: 'application/pdf' })
+  },
+
+  /** Gasto legalizado por placa del cuadre semanal (para el Excel). */
+  gastosPorPlaca: async (desde: string, hasta: string, usuarioId: number): Promise<GastosPorPlaca> => {
+    const response = await apiClient.get<{ success: boolean; data: GastosPorPlaca }>('/anticipos-operativos/dispersion/cuadre-semanal/gastos-por-placa', { params: { desde, hasta, usuario_id: usuarioId }, silenciarAviso: true })
+    return response.data.data
   },
 
   cuadreCaja: async (desde?: string, hasta?: string, usuarioId?: number): Promise<CuadreCaja> => {

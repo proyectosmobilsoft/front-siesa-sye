@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, Printer, RefreshCw, Undo2 } from 'lucide-react'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import { Button } from '@/components/ui/button'
+import { BotonExcelDatos } from '@/components/ui/boton-excel'
+import { descargarExcel } from '@/utils/exportarExcel'
 import { FechaInput } from '@/components/ui/fecha-input'
 import { Select } from '@/components/ui/select'
 import type { CuadreEgreso } from '@/api/types'
@@ -211,6 +213,37 @@ export const CajaTab = () => {
     const esEstaSemana = desde === semana.desde && hasta === semana.hasta
 
     const mover = (dias: number) => { const d = sumarDias(desde, dias); setRango({ desde: d, hasta: sumarDias(d, 5) }) }
+    // Excel del gasto por placa: el mismo rango y persona del cuadre semanal. Hojas: resumen por placa, por concepto y mantenimiento.
+    const exportarPorPlaca = async (usuarioId: number, nombre: string) => {
+        if (desde > hasta) { aviso.error('La fecha final debe ser igual o posterior a la inicial'); return }
+        const d = await anticiposOperativosApi.gastosPorPlaca(desde, hasta, usuarioId)
+        const totales = d.porPlaca.reduce((n, x) => ({ dispersado: n.dispersado + x.dispersado, gastos: n.gastos + x.gastos, saldo: n.saldo + x.saldo }), { dispersado: 0, gastos: 0, saldo: 0 })
+        await descargarExcel(`gasto-por-placa_${nombre.replace(/\s+/g, '-')}_${d.desde}_${d.hasta}`, [
+            {
+                nombre: 'Gasto por placa',
+                columnas: [
+                    { titulo: 'Placa', clave: 'placa', ancho: 16 }, { titulo: 'Anticipos', clave: 'anticipos', ancho: 22 }, { titulo: 'Dispersiones', clave: 'dispersiones', ancho: 13 },
+                    { titulo: 'Dispersado', clave: 'dispersado', dinero: true }, { titulo: 'Gastos', clave: 'gastos', dinero: true }, { titulo: 'Saldo', clave: 'saldo', dinero: true },
+                ],
+                filas: d.porPlaca.map((x) => ({ ...x })),
+                totales: { placa: 'Total', ...totales },
+            },
+            {
+                nombre: 'Por concepto',
+                columnas: [
+                    { titulo: 'Placa', clave: 'placa', ancho: 16 }, { titulo: 'Concepto', clave: 'concepto', ancho: 30 }, { titulo: 'Gastos', clave: 'gastos', ancho: 10 }, { titulo: 'Valor', clave: 'valor', dinero: true },
+                ],
+                filas: d.porConcepto.map((x) => ({ ...x })),
+                totales: { placa: 'Total', valor: d.porConcepto.reduce((n, x) => n + x.valor, 0) },
+            },
+            {
+                nombre: 'Mantenimiento',
+                columnas: [{ titulo: 'Placa', clave: 'placa', ancho: 20 }, { titulo: 'Gastos', clave: 'gastos', ancho: 10 }, { titulo: 'Valor', clave: 'valor', dinero: true }],
+                filas: d.mantenimiento.map((x) => ({ ...x })),
+                totales: { placa: 'Total', valor: d.mantenimiento.reduce((n, x) => n + x.valor, 0) },
+            },
+        ])
+    }
     const imprimir = async (usuarioId: number) => {
         if (desde > hasta) return aviso.error('La fecha final debe ser igual o posterior a la inicial')
         setImprimiendo(usuarioId)
@@ -281,6 +314,9 @@ export const CajaTab = () => {
                             </div>
                             <div className="flex items-center gap-2">
                                 <Sincronia diferencia={r.diferencia} pendiente={r.pendiente_confirmar} sinExplicar={r.sin_explicar} sinTercero={!p.tercero} mantenimiento={r.mantenimiento} />
+                                {p.usuario_id != null && (
+                                    <BotonExcelDatos exportar={() => exportarPorPlaca(p.usuario_id as number, p.nombre)} etiqueta="Gasto por placa (Excel)" titulo="Dispersado, gastos y saldo por placa, por concepto y de mantenimiento, del rango elegido" />
+                                )}
                                 {p.usuario_id != null && (
                                     <Button size="sm" onClick={() => void imprimir(p.usuario_id as number)} disabled={imprimiendo === p.usuario_id}>
                                         {imprimiendo === p.usuario_id ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Printer className="mr-1.5 h-4 w-4" />} Cuadre semanal PDF

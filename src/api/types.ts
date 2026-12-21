@@ -726,6 +726,16 @@ export interface LegalizacionPlaca {
   created_at: string
 }
 
+/** Gasto por placa de los anticipos de una persona en un rango (para exportar a Excel). */
+export interface GastosPorPlaca {
+  desde: string
+  hasta: string
+  usuario_id: number
+  porPlaca: { placa: string; anticipos: string; dispersiones: number; dispersado: number; gastos: number; saldo: number }[]
+  porConcepto: { placa: string; concepto: string; gastos: number; valor: number }[]
+  mantenimiento: { placa: string; gastos: number; valor: number }[]
+}
+
 export type EstadoRevisionGasto = 'RECHAZADO' | 'ANULADO' | null
 
 export interface LegalizacionGasto {
