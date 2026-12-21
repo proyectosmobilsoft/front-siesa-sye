@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, MantenimientoPendiente, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -59,6 +59,30 @@ export const anticiposOperativosApi = {
 
   dispersionesDelEgreso: async (id: number): Promise<DispersionRealizada[]> => {
     const response = await apiClient.get<{ success: boolean; data: DispersionRealizada[] }>(`/anticipos-operativos/solicitudes/${id}/dispersiones`, { silenciarAviso: true })
+    return response.data.data
+  },
+
+  mantenimientoPendientes: async (): Promise<MantenimientoPendiente[]> => {
+    const response = await apiClient.get<{ success: boolean; data: MantenimientoPendiente[] }>('/anticipos-operativos/dispersion/mantenimiento', { silenciarAviso: true })
+    return response.data.data
+  },
+
+  agregarGastosMantenimiento: async (id: number, gastos: NonNullable<DispersionItemPayload['gastos']>) => {
+    const response = await apiClient.post<{ success: boolean; data: { total_gastos: number; saldo: number } }>(
+      `/anticipos-operativos/dispersiones/${id}/mantenimiento/gastos`, { gastos }, { silenciarAviso: true }
+    )
+    return response.data.data
+  },
+
+  quitarGastoMantenimiento: async (gastoId: number) => {
+    const response = await apiClient.delete<{ success: boolean }>(`/anticipos-operativos/dispersion/mantenimiento/gastos/${gastoId}`, { silenciarAviso: true })
+    return response.data
+  },
+
+  legalizarMantenimiento: async (id: number) => {
+    const response = await apiClient.post<{ success: boolean; data: { total_gastos: number; saldo: number } }>(
+      `/anticipos-operativos/dispersiones/${id}/mantenimiento/legalizar`, {}, { silenciarAviso: true }
+    )
     return response.data.data
   },
 

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ChevronRight, Edit2, Hash, ListChecks, Loader2, Plus, Send, Trash2, Truck, Users, X } from 'lucide-react'
+import { MantenimientoPorLegalizar } from './MantenimientoPorLegalizar'
 import { TrazabilidadEgreso } from './TrazabilidadEgreso'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import type { DispersionItemPayload, EgresoDispersable, PesoConductor } from '@/api/types'
@@ -966,6 +967,9 @@ export const DispersionTab = () => {
                     </div>
                 )}
             </section>
+
+            {/* ── Mantenimiento: gastos y legalización de los anticipos ya dispersados (control interno) ── */}
+            <MantenimientoPorLegalizar />
         </div>
     )
 }

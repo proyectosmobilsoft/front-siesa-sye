@@ -662,6 +662,30 @@ export interface DispersionRealizada {
   created_at: string
 }
 
+/** Dispersión de mantenimiento aún sin legalizar, con los gastos ya cargados (control interno de SYE, no va a SIESA). */
+export interface MantenimientoPendiente {
+  id: number
+  anticipo_id: number
+  numero_anticipo: string
+  usuario_id: number
+  empleado: string | null
+  valor: number
+  estado: string | null
+  fecha_anticipo: string | null
+  created_at: string
+  total_gastos: number
+  gastos: {
+    id: number
+    componente_id: number | null
+    subcomponente_id: number | null
+    tercero_id: number | null
+    maquinaria_cod: number | null
+    valor: number
+    detalle: string | null
+    observacion: string | null
+  }[]
+}
+
 export type EstadoLegalizacion = 'POR APROBAR' | 'REVISADO' | 'APROBADO' | 'ENVIADO_CONTABILIDAD' | 'RECHAZADO'
 
 export interface Legalizacion {
