@@ -783,6 +783,8 @@ export interface CuadreEgreso {
   diferencia: number | null
   /** Dispersado en SYE que el conductor aún no confirma: SIESA lo traslada solo al confirmar. */
   pendiente_confirmar: number
+  /** Dispersado a mantenimiento: SYE lo descuenta pero no viaja a SIESA, por eso se suma al comparar. */
+  mantenimiento?: number
   /** Diferencia que sobra después de descontar lo pendiente de confirmar. */
   sin_explicar: number | null
 }
@@ -804,6 +806,7 @@ export interface CuadrePersona {
     saldo_siesa: number | null
     diferencia: number | null
     pendiente_confirmar: number
+    mantenimiento?: number
     sin_explicar: number | null
   }
 }

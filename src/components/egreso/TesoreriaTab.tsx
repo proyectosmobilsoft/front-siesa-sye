@@ -162,7 +162,14 @@ const BarraReparto = ({ mano, legalizado, conductores }: { mano: number; legaliz
 const sumar = (filas: CuadreEgreso[], campo: 'entregado' | 'devuelto' | 'dispersado' | 'en_conductores' | 'en_mano' | 'legalizado' | 'pendiente_confirmar' | 'saldo_siesa') =>
     filas.reduce((n, f) => n + (f[campo] ?? 0), 0)
 
-const Sincronia = ({ diferencia, pendiente = 0, sinExplicar, sinTercero }: { diferencia: number | null; pendiente?: number; sinExplicar?: number | null; sinTercero?: boolean }) => {
+const Sincronia = ({ mantenimiento = 0, ...props }: { diferencia: number | null; pendiente?: number; sinExplicar?: number | null; sinTercero?: boolean; mantenimiento?: number }) => (
+    <span className="inline-flex flex-col items-end gap-0.5">
+        <SincroniaEstado {...props} />
+        {mantenimiento > 0 && <span className="text-[10px] text-muted-foreground">incluye {formatters.currency(mantenimiento)} de mantenimiento (no va a SIESA)</span>}
+    </span>
+)
+
+const SincroniaEstado = ({ diferencia, pendiente = 0, sinExplicar, sinTercero }: { diferencia: number | null; pendiente?: number; sinExplicar?: number | null; sinTercero?: boolean }) => {
     const base = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold'
     if (sinTercero) return <span className={`${base} bg-amber-100 text-amber-800`}><AlertTriangle className="h-3 w-3" /> Sin tercero SIESA</span>
     if (diferencia == null) return <span className="text-[11px] text-muted-foreground">—</span>
@@ -273,7 +280,7 @@ export const CajaTab = () => {
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Sincronia diferencia={r.diferencia} pendiente={r.pendiente_confirmar} sinExplicar={r.sin_explicar} sinTercero={!p.tercero} />
+                                <Sincronia diferencia={r.diferencia} pendiente={r.pendiente_confirmar} sinExplicar={r.sin_explicar} sinTercero={!p.tercero} mantenimiento={r.mantenimiento} />
                                 {p.usuario_id != null && (
                                     <Button size="sm" onClick={() => void imprimir(p.usuario_id as number)} disabled={imprimiendo === p.usuario_id}>
                                         {imprimiendo === p.usuario_id ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Printer className="mr-1.5 h-4 w-4" />} Cuadre semanal PDF
@@ -328,7 +335,7 @@ export const CajaTab = () => {
                                             <td className="border-l px-3 py-3 text-right font-mono font-bold">{formatters.currency(e.en_mano)}</td>
                                             <td className={cn('px-3 py-3 text-right font-mono', e.pendiente_confirmar > 0 ? 'font-semibold text-amber-700' : 'text-muted-foreground')}>{e.pendiente_confirmar > 0 ? formatters.currency(e.pendiente_confirmar) : '—'}</td>
                                             <td className="px-3 py-3 text-right font-mono text-muted-foreground">{e.saldo_siesa == null ? '—' : formatters.currency(e.saldo_siesa)}</td>
-                                            <td className="px-5 py-3 text-right"><Sincronia diferencia={e.diferencia} pendiente={e.pendiente_confirmar} sinExplicar={e.sin_explicar} sinTercero={!p.tercero} /></td>
+                                            <td className="px-5 py-3 text-right"><Sincronia diferencia={e.diferencia} pendiente={e.pendiente_confirmar} sinExplicar={e.sin_explicar} sinTercero={!p.tercero} mantenimiento={e.mantenimiento} /></td>
                                         </tr>
                                     ))}
                                 </tbody>
