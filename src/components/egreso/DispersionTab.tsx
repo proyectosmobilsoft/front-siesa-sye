@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Check, ChevronRight, Edit2, Hash, ListChecks, Loader2, Plus, Send, Trash2, Truck, Users, X } from 'lucide-react'
+import { BuscadorPlaca } from './BuscadorPlaca'
 import { MantenimientoPorLegalizar } from './MantenimientoPorLegalizar'
 import { TrazabilidadEgreso } from './TrazabilidadEgreso'
 import { anticiposOperativosApi } from '@/api/anticiposOperativos'
@@ -911,6 +912,11 @@ export const DispersionTab = () => {
                         </Button>
                     </div>
                 </div>
+            </div>
+
+            {/* ── Buscador por placa: qué hay pendiente de un vehículo en todos los anticipos ── */}
+            <div className="lg:col-span-12">
+                <BuscadorPlaca />
             </div>
 
             {/* ── Tablero: dispersiones ya hechas y en qué va cada una ── */}
