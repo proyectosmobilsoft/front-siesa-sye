@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, MantenimientoPendiente, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
+import { AnticipoOperativo, AnticiposOperativosResponse, AnticipoOperativoCrearPayload, AnticipoOperativoUpdatePayload, CajaDesembolso, DesembolsoResult, DistribucionItem, DistribucionResponse, DocumentoEgreso, Legalizacion, LegalizacionGasto, LegalizacionResultado, RechazarGastoResultado, DispersionCatalogos, DispersionItemPayload, DispersionRealizada, MantenimientoPendiente, LegalizacionPlaca, EgresoDispersable, DevolucionesEgreso, CuadreCaja, EstimacionFijos, PesoConductor, Soporte, SoportesResponse, TrazabilidadDispersion, HistorialEgreso, DesembolsosResumen } from './types'
 import { withRetry } from '@/utils/retry'
 
 export const anticiposOperativosApi = {
@@ -89,6 +89,13 @@ export const anticiposOperativosApi = {
   dispersar: async (id: number, payload: { tipo: 'TRANSPORTE' | 'MANTENIMIENTO'; fecha: string; hora: string; items: DispersionItemPayload[] }) => {
     const response = await apiClient.post<{ success: boolean; data: { total: number; disponible_restante: number } }>(
       `/anticipos-operativos/solicitudes/${id}/dispersar`, payload, { silenciarAviso: true }
+    )
+    return response.data.data
+  },
+
+  legalizacionesPorPlaca: async (placa: string): Promise<LegalizacionPlaca[]> => {
+    const response = await apiClient.get<{ success: boolean; data: LegalizacionPlaca[] }>(
+      '/anticipos-operativos/legalizaciones/por-placa', { params: { placa }, silenciarAviso: true }
     )
     return response.data.data
   },

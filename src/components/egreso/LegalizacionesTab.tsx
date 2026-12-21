@@ -5,6 +5,7 @@ import { anticiposOperativosApi } from '@/api/anticiposOperativos'
 import type { Legalizacion, LegalizacionGasto } from '@/api/types'
 import { API_ORIGIN } from '@/config/api'
 import { Button } from '@/components/ui/button'
+import { BuscadorPlaca } from './BuscadorPlaca'
 import { Modal } from '@/components/ui/modal'
 import { usePermiso } from '@/hooks/usePermiso'
 import { cn } from '@/lib/utils'
@@ -178,6 +179,7 @@ export const LegalizacionesTab = () => {
 
     return (
         <div className="space-y-4 p-4">
+            <BuscadorPlaca />
             <div className="flex flex-wrap items-center gap-2">
                 <Pestanas
                     value={filtro}

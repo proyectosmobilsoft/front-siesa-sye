@@ -706,6 +706,26 @@ export interface Legalizacion {
   plc_traslado: string | null
 }
 
+/** Una dispersión de una placa, sin importar el egreso (buscador por placa de Legalizaciones). */
+export interface LegalizacionPlaca {
+  id: number
+  anticipo_id: number
+  numero_anticipo: string | null
+  conductor: string | null
+  placa: string | null
+  valor: number
+  estado: string
+  total_gastos: number
+  /** valor − gastos vigentes */
+  saldo: number
+  n_gastos_rechazados: number
+  /** El conductor aún no confirma que recibió el dinero. */
+  por_confirmar: boolean
+  /** Todavía hay algo por hacer (no está cerrada ni anulada). */
+  pendiente: boolean
+  created_at: string
+}
+
 export type EstadoRevisionGasto = 'RECHAZADO' | 'ANULADO' | null
 
 export interface LegalizacionGasto {
