@@ -133,8 +133,8 @@ const rangoTexto = (desde: string, hasta: string) => {
 
 const SEGMENTOS = [
     { clave: 'mano', color: 'bg-emerald-500', texto: 'En su mano', ayuda: 'Efectivo que debe tener hoy' },
-    { clave: 'legalizado', color: 'bg-sky-500', texto: 'Gastado y legalizado', ayuda: 'Ya tiene soporte' },
-    { clave: 'conductores', color: 'bg-amber-400', texto: 'En conductores', ayuda: 'Repartido, aún sin legalizar' },
+    { clave: 'legalizado', color: 'bg-sky-500', texto: 'Gastos aprobados', ayuda: 'Ya tienen soporte' },
+    { clave: 'conductores', color: 'bg-amber-400', texto: 'Por aprobar', ayuda: 'Repartido, aún sin aprobar' },
 ] as const
 
 /** Barra que reparte lo entregado en tres partes: en mano, ya legalizado y en manos de conductores. */
@@ -300,6 +300,8 @@ export const CajaTab = () => {
 
             {q.data?.personas.map((p) => {
                 const r = p.resumen
+                const c = r.cierre ?? { entregado: r.entregado, aprobado: r.legalizado, por_aprobar: r.en_conductores, saldo_caja: r.en_mano_semana }
+                const deLaSemana = p.egresos.filter((e) => e.en_semana)
                 const conDiferencia = p.egresos.filter((e) => e.sin_explicar != null && Math.abs(e.sin_explicar) >= 1)
                 const porConfirmar = p.egresos.filter((e) => e.pendiente_confirmar > 0 && e.diferencia != null && Math.abs(e.diferencia) >= 1)
                 return (
@@ -328,13 +330,17 @@ export const CajaTab = () => {
                         <div className="grid gap-6 px-5 py-5 lg:grid-cols-[minmax(0,260px)_1fr]">
                             <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Debe tener en efectivo</p>
-                                <p className="mt-1 font-mono text-3xl font-bold tracking-tight">{formatters.currency(r.efectivo_total)}</p>
+                                <p className="mt-1 font-mono text-3xl font-bold tracking-tight">{formatters.currency(c.saldo_caja)}</p>
                                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                                    Le entregaron <strong className="text-foreground">{formatters.currency(r.entregado)}</strong>, repartió <strong className="text-foreground">{formatters.currency(r.dispersado)}</strong> a conductores y le devolvieron <strong className="text-foreground">{formatters.currency(r.devuelto)}</strong>
-                                    {r.arrastre > 0 && <>; además trae <strong className="text-foreground">{formatters.currency(r.arrastre)}</strong> de semanas anteriores</>}.
+                                    Solo esta semana, igual al PDF: le entregaron <strong className="text-foreground">{formatters.currency(c.entregado)}</strong>, tiene <strong className="text-foreground">{formatters.currency(c.aprobado)}</strong> en gastos aprobados y <strong className="text-foreground">{formatters.currency(c.por_aprobar)}</strong> por aprobar.
                                 </p>
+                                {r.arrastre > 0 && (
+                                    <p className="mt-2 text-xs leading-relaxed text-amber-700">
+                                        Aparte, sin sumar: <strong>{formatters.currency(r.arrastre)}</strong> de semanas anteriores.
+                                    </p>
+                                )}
                             </div>
-                            <BarraReparto mano={r.efectivo_total} legalizado={r.legalizado} conductores={r.en_conductores} />
+                            <BarraReparto mano={c.saldo_caja} legalizado={c.aprobado} conductores={c.por_aprobar} />
                         </div>
 
                         <div className="overflow-x-auto border-t">
@@ -375,18 +381,18 @@ export const CajaTab = () => {
                                         </tr>
                                     ))}
                                 </tbody>
-                                {p.egresos.length > 1 && (
+                                {deLaSemana.length > 1 && (
                                     <tfoot className="border-t-2 bg-muted/40 font-bold">
                                         <tr>
-                                            <td className="px-5 py-3 text-xs uppercase tracking-wide text-muted-foreground">Total</td>
-                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(p.egresos, 'entregado'))}</td>
-                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(p.egresos, 'devuelto'))}</td>
-                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(p.egresos, 'dispersado'))}</td>
-                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(p.egresos, 'legalizado'))}</td>
-                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(p.egresos, 'en_conductores'))}</td>
-                                            <td className="border-l px-3 py-3 text-right font-mono">{formatters.currency(sumar(p.egresos, 'en_mano'))}</td>
-                                            <td className="px-3 py-3 text-right font-mono text-amber-700">{formatters.currency(sumar(p.egresos, 'pendiente_confirmar'))}</td>
-                                            <td className="px-3 py-3 text-right font-mono">{p.tercero ? formatters.currency(sumar(p.egresos, 'saldo_siesa')) : '—'}</td>
+                                            <td className="px-5 py-3 text-xs uppercase tracking-wide text-muted-foreground">Total de la semana</td>
+                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(deLaSemana, 'entregado'))}</td>
+                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(deLaSemana, 'devuelto'))}</td>
+                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(deLaSemana, 'dispersado'))}</td>
+                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(deLaSemana, 'legalizado'))}</td>
+                                            <td className="px-3 py-3 text-right font-mono">{formatters.currency(sumar(deLaSemana, 'en_conductores'))}</td>
+                                            <td className="border-l px-3 py-3 text-right font-mono">{formatters.currency(sumar(deLaSemana, 'en_mano'))}</td>
+                                            <td className="px-3 py-3 text-right font-mono text-amber-700">{formatters.currency(sumar(deLaSemana, 'pendiente_confirmar'))}</td>
+                                            <td className="px-3 py-3 text-right font-mono">{p.tercero ? formatters.currency(sumar(deLaSemana, 'saldo_siesa')) : '—'}</td>
                                             <td />
                                         </tr>
                                     </tfoot>

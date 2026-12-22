@@ -833,6 +833,8 @@ export interface CuadrePersona {
     devuelto: number
     en_conductores: number
     en_mano_semana: number
+    /** Las mismas cifras del PDF del cuadre semanal (solo la semana). */
+    cierre?: { entregado: number; aprobado: number; por_aprobar: number; saldo_caja: number }
     arrastre: number
     efectivo_total: number
     saldo_siesa: number | null
