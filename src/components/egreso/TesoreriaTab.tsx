@@ -35,7 +35,7 @@ export const DevolucionesTab = () => {
     if (q.error || !q.data) {
         return (
             <div className="nu-card flex items-center justify-between gap-3 p-4 text-sm">
-                <span className="flex items-center gap-2 text-red-600"><AlertTriangle className="h-4 w-4" /> No se pudo consultar las devoluciones en SIESA.</span>
+                <span className="flex items-center gap-2 text-red-600"><AlertTriangle className="h-4 w-4" /> No se pudo consultar las reintegros en SIESA.</span>
                 <Button size="sm" variant="outline" onClick={() => q.refetch()}>Reintentar</Button>
             </div>
         )
@@ -45,21 +45,21 @@ export const DevolucionesTab = () => {
         <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
                 <p className="text-xs text-muted-foreground">
-                    Dinero que los conductores devolvieron al terminar de legalizar (PLC vigentes en SIESA). «Por usar» es lo que todavía puedes volver a dispersar desde la pestaña Dispersión → Devueltos.
+                    Dinero que los conductores reintegraron al terminar de legalizar (PLC vigentes en SIESA). «Por usar» es lo que todavía puedes volver a dispersar desde la pestaña Dispersión → Reintegrados.
                 </p>
                 <Button size="sm" variant="outline" onClick={() => q.refetch()} disabled={q.isFetching}>
                     <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', q.isFetching && 'animate-spin')} /> Actualizar
                 </Button>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Tarjeta titulo="Total devuelto" valor={formatters.currency(d.total_devuelto)} nota="Suma de todos los PLC de sobrante" />
+                <Tarjeta titulo="Total reintegrado" valor={formatters.currency(d.total_devuelto)} nota="Suma de todos los PLC de sobrante" />
                 <Tarjeta titulo="Por usar" valor={formatters.currency(d.total_por_usar)} tono={d.total_por_usar > 0 ? 'ok' : undefined} nota="Disponible para dispersar otra vez" />
-                <Tarjeta titulo="Ya reutilizado" valor={formatters.currency(Math.max(0, d.total_devuelto - d.total_por_usar))} nota="Devuelto que ya se dispersó de nuevo" />
+                <Tarjeta titulo="Ya reutilizado" valor={formatters.currency(Math.max(0, d.total_devuelto - d.total_por_usar))} nota="Reintegrado que ya se dispersó de nuevo" />
             </div>
 
             <section className="nu-card overflow-hidden">
-                <header className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold"><Undo2 className="h-4 w-4 text-primary" /> Devoluciones por anticipo</header>
-                {d.resumen.length === 0 && <p className="px-4 py-10 text-center text-xs text-muted-foreground">Todavía no hay devoluciones.</p>}
+                <header className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold"><Undo2 className="h-4 w-4 text-primary" /> Reintegros por anticipo</header>
+                {d.resumen.length === 0 && <p className="px-4 py-10 text-center text-xs text-muted-foreground">Todavía no hay reintegros.</p>}
                 <ul className="divide-y">
                     {d.resumen.map((r) => {
                         const filas = d.filas.filter((f) => String(f.numero_anticipo).trim() === r.numero_anticipo)
@@ -71,10 +71,10 @@ export const DevolucionesTab = () => {
                                     {abierto ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
                                     <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">{r.numero_anticipo}</span>
                                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.solicitante ?? '—'}</span>
-                                    <span className="hidden text-xs text-muted-foreground sm:block">{filas.length} {filas.length === 1 ? 'devolución' : 'devoluciones'}</span>
+                                    <span className="hidden text-xs text-muted-foreground sm:block">{filas.length} {filas.length === 1 ? 'reintegro' : 'reintegros'}</span>
                                     <span className="w-32 text-right">
                                         <span className="block font-mono text-sm font-bold">{formatters.currency(r.devuelto)}</span>
-                                        <span className="block text-[10px] uppercase text-muted-foreground">devuelto</span>
+                                        <span className="block text-[10px] uppercase text-muted-foreground">reintegrado</span>
                                     </span>
                                     <span className="w-32 text-right">
                                         <span className={cn('block font-mono text-sm font-bold', r.por_usar > 0 ? 'text-emerald-600' : 'text-muted-foreground')}>{formatters.currency(r.por_usar)}</span>
@@ -84,13 +84,13 @@ export const DevolucionesTab = () => {
                                 {abierto && (
                                     <div className="border-t bg-muted/20 px-4 py-4 sm:px-12">
                                         <p className="mb-3 text-sm">
-                                            De <strong>{r.numero_anticipo}</strong> se han devuelto <strong>{formatters.currency(r.devuelto)}</strong> a {r.solicitante ?? 'quien lo solicitó'}
+                                            De <strong>{r.numero_anticipo}</strong> se han reintegrado <strong>{formatters.currency(r.devuelto)}</strong> a {r.solicitante ?? 'quien lo solicitó'}
                                             {reutilizado > 0 ? <>; de eso ya se volvió a repartir <strong>{formatters.currency(reutilizado)}</strong></> : null}
                                             {r.por_usar > 0 ? <> y quedan <strong className="text-emerald-600">{formatters.currency(r.por_usar)}</strong> para repartir otra vez.</> : <> y no queda nada por usar.</>}
                                         </p>
                                         <table className="w-full text-sm">
                                             <thead className="text-[11px] uppercase text-muted-foreground">
-                                                <tr><th className="py-1.5 text-left">Fecha</th><th className="py-1.5 text-left">Documento SIESA</th><th className="py-1.5 text-left">Lo devolvió el conductor</th><th className="py-1.5 text-right">Valor</th></tr>
+                                                <tr><th className="py-1.5 text-left">Fecha</th><th className="py-1.5 text-left">Documento SIESA</th><th className="py-1.5 text-left">Lo reintegró el conductor</th><th className="py-1.5 text-right">Valor</th></tr>
                                             </thead>
                                             <tbody className="divide-y divide-border/60">
                                                 {filas.map((f, i) => (
@@ -187,12 +187,12 @@ const Glosario = () => (
         <summary className="cursor-pointer select-none font-semibold">¿Qué significa cada cosa?</summary>
         <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2.5 text-xs text-muted-foreground md:grid-cols-2">
             <div><dt className="font-semibold text-foreground">Entregado</dt><dd>Plata que tesorería le desembolsó a esta persona en el rango de fechas.</dd></div>
-            <div><dt className="font-semibold text-foreground">Repartido</dt><dd>Lo que ya pasó a conductores desde ese egreso. Puede ser mayor que lo entregado: la plata que un conductor devuelve se vuelve a repartir (Entregado + Devuelto = Para repartir).</dd></div>
+            <div><dt className="font-semibold text-foreground">Repartido</dt><dd>Lo que ya pasó a conductores desde ese egreso. Puede ser mayor que lo entregado: la plata que un conductor reintegra se vuelve a repartir (Entregado + Reintegrado = Para repartir).</dd></div>
             <div><dt className="font-semibold text-foreground">Legalizado</dt><dd>Gastos que los conductores ya soportaron con facturas y fotos.</dd></div>
-            <div><dt className="font-semibold text-foreground">Devuelto</dt><dd>Sobrante que un conductor regresó al terminar de legalizar. Vuelve a quien solicitó el egreso.</dd></div>
-            <div><dt className="font-semibold text-foreground">En conductores sin legalizar</dt><dd>Plata repartida que los conductores todavía tienen: ni la han legalizado ni la han devuelto.</dd></div>
+            <div><dt className="font-semibold text-foreground">Reintegrado</dt><dd>Sobrante que un conductor regresó al terminar de legalizar. Vuelve a quien solicitó el egreso.</dd></div>
+            <div><dt className="font-semibold text-foreground">En conductores sin legalizar</dt><dd>Plata repartida que los conductores todavía tienen: ni la han legalizado ni la han reintegrado.</dd></div>
             <div><dt className="font-semibold text-foreground">Pendiente en conductores</dt><dd>Parte de lo repartido que el conductor todavía no acepta en la app. SIESA la registra cuando la aceptan; mientras tanto SYE ya la descontó y por eso no se ve en la columna SIESA.</dd></div>
-            <div><dt className="font-semibold text-foreground">En su mano</dt><dd>Entregado + devuelto − repartido. Es el efectivo que esa persona debe tener para el arqueo.</dd></div>
+            <div><dt className="font-semibold text-foreground">En su mano</dt><dd>Entregado + reintegrado − repartido. Es el efectivo que esa persona debe tener para el arqueo.</dd></div>
             <div><dt className="font-semibold text-foreground">SIESA y «Cuadra»</dt><dd>Saldo de ese mismo egreso en la cuenta 13300513 Anticipos Camiones. Si coincide con «En su mano», SYE y SIESA están sincronizados; si no, la diferencia indica qué revisar.</dd></div>
         </dl>
     </details>
@@ -291,7 +291,7 @@ export const CajaTab = () => {
                 </div>
             )}
             {q.data && !q.data.siesa_confirmado && (
-                <p className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800"><AlertTriangle className="h-4 w-4 shrink-0" /> SIESA no respondió: lo devuelto y la comparación con SIESA pueden estar incompletos.</p>
+                <p className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800"><AlertTriangle className="h-4 w-4 shrink-0" /> SIESA no respondió: lo reintegrado y la comparación con SIESA pueden estar incompletos.</p>
             )}
 
             {q.data && q.data.personas.length === 0 && (
@@ -349,10 +349,10 @@ export const CajaTab = () => {
                                     <tr>
                                         <th className="px-5 py-2 text-left">Egreso</th>
                                         <th className="px-3 py-2 text-right" title="Lo que se desembolsó para este ANT.">Entregado</th>
-                                        <th className="px-3 py-2 text-right" title="Sobrante que regresó de conductores; vuelve a quedar disponible para repartir.">Devuelto</th>
-                                        <th className="px-3 py-2 text-right" title="Lo que se dispersó a conductores. Puede ser mayor que lo entregado porque incluye la plata devuelta que se volvió a repartir (hasta Entregado + Devuelto).">Repartido*</th>
+                                        <th className="px-3 py-2 text-right" title="Sobrante que regresó de conductores; vuelve a quedar disponible para repartir.">Reintegrado</th>
+                                        <th className="px-3 py-2 text-right" title="Lo que se dispersó a conductores. Puede ser mayor que lo entregado porque incluye la plata reintegrada que se volvió a repartir (hasta Entregado + Reintegrado).">Repartido*</th>
                                         <th className="px-3 py-2 text-right" title="De lo repartido, lo que los conductores ya gastaron y soportaron.">Legalizado</th>
-                                        <th className="px-3 py-2 text-right" title="Repartido que los conductores todavía tienen: ni lo han legalizado ni lo han devuelto.">En conductores sin legalizar</th>
+                                        <th className="px-3 py-2 text-right" title="Repartido que los conductores todavía tienen: ni lo han legalizado ni lo han reintegrado.">En conductores sin legalizar</th>
                                         <th className="border-l px-3 py-2 text-right" title="El efectivo que debe quedar en caja.">En su mano</th>
                                         <th className="px-3 py-2 text-right" title="Parte de lo repartido que el conductor aún no acepta en la app. SIESA la registra cuando la acepta.">Pendiente en conductores</th>
                                         <th className="px-3 py-2 text-right" title="Saldo de este ANT en la cuenta 13300513 de SIESA.">SIESA</th>
@@ -400,7 +400,7 @@ export const CajaTab = () => {
                             </table>
                         </div>
                         <p className="border-t px-5 py-2.5 text-xs text-muted-foreground">
-                            <b>Dos cuentas:</b> Entregado = Legalizado + En conductores sin legalizar + En su mano. Y para comparar con SIESA: En su mano + Pendiente en conductores = SIESA. <b>*Repartido</b> puede ser mayor que Entregado: incluye la plata devuelta que se volvió a repartir (Entregado + Devuelto es lo máximo que se puede repartir).
+                            <b>Dos cuentas:</b> Entregado = Legalizado + En conductores sin legalizar + En su mano. Y para comparar con SIESA: En su mano + Pendiente en conductores = SIESA. <b>*Repartido</b> puede ser mayor que Entregado: incluye la plata reintegrada que se volvió a repartir (Entregado + Reintegrado es lo máximo que se puede repartir).
                         </p>
                         {p.tercero && (
                             <p className={cn('border-t px-5 py-2.5 text-xs', conDiferencia.length ? 'bg-red-50/60 text-red-700' : porConfirmar.length ? 'bg-amber-50/70 text-amber-800' : 'bg-emerald-50/60 text-emerald-700')}>

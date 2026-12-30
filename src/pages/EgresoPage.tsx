@@ -709,6 +709,8 @@ const EditModal = ({ anticipo, onClose, onSaved }: EditModalProps) => {
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 
+const POR_LEGALIZAR = 'Pendiente por legalizar'
+
 export const EgresoPage = () => {
     const queryClient = useQueryClient()
     const { puede, P } = usePermiso()
@@ -771,6 +773,8 @@ export const EgresoPage = () => {
 
     const estadoDocto = (item: AnticipoOperativo) => item.desembolso_docto_estado ?? item.estado
 
+    const porLegalizar = (item: AnticipoOperativo) => !!item.pendiente_legalizar && item.desembolso_docto_estado_codigo !== 2
+
     const opcionesEstadoDoc = useMemo(
         () => [...new Set(todosDocumentosPce.map((d) => estadoDocto(d)?.trim()).filter((v): v is string => Boolean(v)))].sort(),
         [todosDocumentosPce]
@@ -785,7 +789,7 @@ export const EgresoPage = () => {
     const documentosPce = useMemo(() => {
         const q = docBusqueda.trim().toLowerCase()
         return todosDocumentosPce
-            .filter((item) => !docEstado || normalizarEstado(estadoDocto(item)) === normalizarEstado(docEstado))
+            .filter((item) => !docEstado || (docEstado === POR_LEGALIZAR ? porLegalizar(item) : normalizarEstado(estadoDocto(item)) === normalizarEstado(docEstado)))
             .filter((item) => !docCaja || (item.desembolso_caja?.trim() ?? '') === docCaja)
             .filter((item) => {
                 if (!docDesde && !docHasta) return true
@@ -1160,6 +1164,7 @@ export const EgresoPage = () => {
                                         aria-label="Filtrar por estado"
                                     >
                                         <option value="">Todos los estados</option>
+                                        <option value={POR_LEGALIZAR}>{POR_LEGALIZAR}</option>
                                         {opcionesEstadoDoc.map((est) => (
                                             <option key={est} value={est}>{est}</option>
                                         ))}
@@ -1213,7 +1218,7 @@ export const EgresoPage = () => {
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="border-b border-border">
                                                     <th className="w-8 bg-muted shadow-[inset_0_-1px_0_hsl(var(--border))]" aria-label="Ver en qué se gastó" />
-                                                    {['Documento', 'Fecha', 'Solicitante', 'Desembolsó', 'Caja', 'Estado', 'Valor', ''].map((h) => (
+                                                    {['Documento', 'Fecha', 'Solicitante', 'Descripción', 'Desembolsó', 'Caja', 'Estado', 'Valor', ''].map((h) => (
                                                         <th
                                                             key={h}
                                                             className={cn(
@@ -1229,7 +1234,7 @@ export const EgresoPage = () => {
                                             <tbody>
                                                 {documentosPce.length === 0 ? (
                                                     <tr>
-                                                        <td colSpan={9} className="py-14 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                                                        <td colSpan={10} className="py-14 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
                                                             No hay documentos de egreso para los filtros seleccionados
                                                         </td>
                                                     </tr>
@@ -1271,7 +1276,10 @@ export const EgresoPage = () => {
                                                                 </td>
                                                                 <td className="max-w-[260px] px-4 py-3.5">
                                                                     <p className="truncate text-[13.5px] font-semibold text-foreground">{capitalizarNombre(d.usuario_nombre)}</p>
-                                                                    <p className="truncate text-xs text-muted-foreground">{d.motivo_general || d.area_departamento}</p>
+                                                                    <p className="truncate text-xs text-muted-foreground">{d.area_departamento}</p>
+                                                                </td>
+                                                                <td className="min-w-[180px] max-w-[280px] px-4 py-3.5">
+                                                                    <p className="line-clamp-2 text-[13px] text-foreground" title={d.motivo_general}>{d.motivo_general || '—'}</p>
                                                                 </td>
                                                                 <td className="max-w-[200px] px-4 py-3.5">
                                                                     <p className="truncate text-[13px] font-medium text-foreground">{capitalizarNombre(d.desembolso_usuario_nombre)}</p>
@@ -1291,6 +1299,9 @@ export const EgresoPage = () => {
                                                                     ) : (
                                                                         <span className="text-muted-foreground">—</span>
                                                                     )}
+                                                                    {porLegalizar(d) && (
+                                                                        <span className="mt-1 block text-[10px] font-bold text-orange-600">{POR_LEGALIZAR}</span>
+                                                                    )}
                                                                 </td>
                                                                 <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono text-sm font-bold tabular-nums text-foreground">
                                                                     {formatters.currency(valor)}
@@ -1308,7 +1319,7 @@ export const EgresoPage = () => {
                                                             </tr>
                                                             {expandido && (
                                                                 <tr className="border-b border-border/40 bg-muted/10">
-                                                                    <td colSpan={9} className="px-4 py-3 pl-12">
+                                                                    <td colSpan={10} className="px-4 py-3 pl-12">
                                                                         <TrazabilidadEgreso solicitudId={d.id} valorDesembolsado={Number(valor) || 0} />
                                                                     </td>
                                                                 </tr>

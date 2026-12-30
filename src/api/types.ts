@@ -200,6 +200,7 @@ export interface AnticipoOperativo {
   saldo_pendiente?: number | null
   valor_desembolsado?: number | null
   cantidad_desembolsos?: number | null
+  pendiente_legalizar?: boolean | null
   usuario_id: number
   usuario_nombre: string
   centro_operacion_codigo?: string | null

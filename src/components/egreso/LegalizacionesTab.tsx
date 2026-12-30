@@ -18,6 +18,7 @@ import { formatters } from '@/utils/formatters'
 //   Al aprobar se genera el PLC en SIESA (ENVIADO_CONTABILIDAD). Si SIESA falla queda APROBADO y se reintenta el envío.
 
 const FILTROS = [
+    ['POR LEGALIZAR', 'Pendiente por legalizar'],
     ['POR APROBAR', 'Registrado'],
     ['REVISADO', 'En legalización'],
     ['APROBADO', 'Autorizado'],
@@ -26,6 +27,7 @@ const FILTROS = [
 ] as const
 
 const COLOR: Record<string, string> = {
+    'POR LEGALIZAR': 'bg-orange-500/10 text-orange-700 dark:text-orange-400',
     'POR APROBAR': 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
     REVISADO: 'bg-sky-500/10 text-sky-700 dark:text-sky-400',
     APROBADO: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
@@ -33,6 +35,7 @@ const COLOR: Record<string, string> = {
     RECHAZADO: 'bg-red-500/10 text-red-700 dark:text-red-400',
 }
 const ETIQUETA: Record<string, string> = {
+    'POR LEGALIZAR': 'Pendiente por legalizar',
     'POR APROBAR': 'Registrado', REVISADO: 'En legalización', APROBADO: 'Autorizado', ENVIADO_CONTABILIDAD: 'Saldado / cerrado', RECHAZADO: 'Rechazado',
 }
 
@@ -49,7 +52,9 @@ export const LegalizacionesTab = () => {
 
     const lista = useQuery({
         queryKey: ['anticipos-operativos', 'legalizaciones'],
-        queryFn: () => anticiposOperativosApi.legalizaciones(),
+        // PENDIENTE y RECIBIDO se muestran juntos como «Pendiente por legalizar».
+        queryFn: async () => (await anticiposOperativosApi.legalizaciones(['PENDIENTE', 'RECIBIDO', 'POR APROBAR', 'REVISADO', 'APROBADO', 'ENVIADO_CONTABILIDAD', 'RECHAZADO']))
+            .map((l) => (l.estado === 'PENDIENTE' || l.estado === 'RECIBIDO' ? { ...l, estado: 'POR LEGALIZAR' } : l)),
         staleTime: 15 * 1000,
         refetchOnMount: 'always',
     })
@@ -168,9 +173,9 @@ export const LegalizacionesTab = () => {
         if (l.estado === 'POR APROBAR' && puede(P.REVISAR_LEGALIZACION))
             b.push(<Button key="rev" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'revisar' })}><Check className="mr-1.5 h-4 w-4" />Dar visto bueno</Button>)
         if (l.estado === 'REVISADO' && puede(P.APROBAR_LEGALIZACION))
-            b.push(<Button key="apr" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'aprobar' })}><ThumbsUp className="mr-1.5 h-4 w-4" />{l.total_gastos === 0 ? 'Aprobar y devolver el dinero' : 'Aprobar y enviar a SIESA'}</Button>)
+            b.push(<Button key="apr" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'aprobar' })}><ThumbsUp className="mr-1.5 h-4 w-4" />{l.total_gastos === 0 ? 'Aprobar y reintegrar el dinero' : 'Aprobar y enviar a SIESA'}</Button>)
         if (l.estado === 'APROBADO' && (puede(P.ENVIAR_CONTABILIDAD) || puede(P.APROBAR_LEGALIZACION)))
-            b.push(<Button key="env" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'enviar-contabilidad' })}><Send className="mr-1.5 h-4 w-4" />{l.total_gastos === 0 ? 'Enviar la devolución a SIESA' : 'Enviar a SIESA'}</Button>)
+            b.push(<Button key="env" disabled={ocupado} onClick={() => accion.mutate({ id: l.id, a: 'enviar-contabilidad' })}><Send className="mr-1.5 h-4 w-4" />{l.total_gastos === 0 ? 'Enviar el reintegro a SIESA' : 'Enviar a SIESA'}</Button>)
         if ((l.estado === 'POR APROBAR' || l.estado === 'REVISADO') && (puede(P.REVISAR_LEGALIZACION) || puede(P.APROBAR_LEGALIZACION))) {
             b.push(
                 <Button key="rec" variant="outline" disabled={ocupado} onClick={() => {

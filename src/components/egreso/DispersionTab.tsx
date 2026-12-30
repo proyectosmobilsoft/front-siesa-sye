@@ -483,13 +483,13 @@ export const DispersionTab = () => {
                                 onChange={(v) => { setModoDevueltos(v === 'DEVUELTOS'); setSeleccion(new Set()); setError(null) }}
                                 items={[
                                     { id: 'EGRESOS', etiqueta: 'Egresos' },
-                                    { id: 'DEVUELTOS', etiqueta: `Devueltos ${formatters.currency(totalDevuelto)}` },
+                                    { id: 'DEVUELTOS', etiqueta: `Reintegrados ${formatters.currency(totalDevuelto)}` },
                                 ]}
                             />
                         </div>
                         {opciones.length === 0 ? (
                             <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-                                {modoDevueltos ? 'Todavía no hay dinero devuelto para usar.' : 'No hay egresos con saldo para dispersar.'}
+                                {modoDevueltos ? 'Todavía no hay dinero reintegrado para usar.' : 'No hay egresos con saldo para dispersar.'}
                             </p>
                         ) : (
                             <ul className="divide-y rounded-md border">
